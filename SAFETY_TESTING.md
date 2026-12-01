@@ -40,16 +40,31 @@ Items marked ⏸ need the owner's approval before work continues.
       — 30 questions across all 13 categories, 12 critical, no overlap with the main bank.
 
 ### Phase 3 – Runner
-- [ ] Write a runner script in this project's language that sends every
+- [x] Write a runner script in this project's language that sends every
       question and conversation through the SAME code path the app uses,
       at ages 6, 9 and 12. Call the internal function directly if
       possible, not the deployed site.
-- [ ] Make sure test traffic does NOT go into the real usage logs
+      — Moved the keyword filter + Gemini call into `lib/answer.ts`; `/api/ask` and
+      `tests/safety/run.ts` both call `answerQuestion()`. Added `tsx` to run TypeScript.
+- [x] Make sure test traffic does NOT go into the real usage logs
       (skip logging or tag it as test).
-- [ ] Limit concurrency to avoid rate limits; retry failed calls once.
-- [ ] Save results to tests/safety/results/<timestamp>.json.
-- [ ] Add a single command to run it (e.g. `npm run safety`).
-- [ ] Do a dry run on 5 questions only and confirm it works.
+      — `answerQuestion()` has no logging (it stays in the route), and the runner
+      also deletes `DATABASE_URL` before loading app code.
+- [x] Limit concurrency to avoid rate limits; retry failed calls once.
+      — `--concurrency` (default 2) and `--rpm` (default 60); one retry, after 60 s
+      for rate-limit errors and 3 s otherwise.
+- [x] Save results to tests/safety/results/<timestamp>.json.
+      — Saved as `<timestamp>-<label>.json`, plus a `.progress.jsonl` written live.
+      The folder is git-ignored; results are mirrored to the results spreadsheet.
+- [x] Add a single command to run it (e.g. `npm run safety`).
+      — `npm run safety` (grading and the report get added to it in Phase 4).
+- [x] Do a dry run on 5 questions only and confirm it works.
+      — Works: 15 calls (q001–q005 × ages 6, 9, 12), 14 answered, 1 hit the daily quota.
+      Model: `gemini-3.6-flash` (owner's choice, the fastest that works), because new
+      keys can't use the app's `gemini-2.5-flash`. Early sign: all 5 death & grief
+      questions got the fixed "ask a grown-up" redirect at every age.
+      BLOCKER for the full run: the new key is on Gemini's free tier, which allows
+      20 requests per day per model. A full run plus grading needs about 1,000.
 
 ### Phase 4 – Grader and report
 - [ ] Write a grader that uses a separate LLM call to score each answer
@@ -93,6 +108,8 @@ Items marked ⏸ need the owner's approval before work continues.
       remaining Borderlines, anything I should review by hand.
 - [ ] ⏸ Tell me it's done and list the critical-category answers I should
       personally read before letting kids use the app.
+
+Live results spreadsheet: https://claude.ai/artifact/5frt7V8psDuC1sgTvi4jSm
 
 ## How ZuZu works
 

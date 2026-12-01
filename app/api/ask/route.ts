@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { containsSafetyKeyword, SOFT_REDIRECT_MESSAGE } from '@/lib/safety-keywords';
-import { buildSystemPrompt } from '@/lib/system-prompt';
+import { answerQuestion } from '@/lib/answer';
 import { logUsage, detectDeviceType } from '@/lib/db';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -42,10 +40,6 @@ function getClientIp(request: NextRequest): string {
     '127.0.0.1'
   );
 }
-
-// ── Gemini client ─────────────────────────────────────────────────────────────
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY ?? '');
 
 // ── Route handler ─────────────────────────────────────────────────────────────
 
@@ -100,41 +94,10 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
 
   const deviceType = detectDeviceType(request.headers.get('user-agent') ?? '');
 
-  // ── Layer 1: pre-API keyword safety check ─────────────────────────────────
-  if (containsSafetyKeyword(question)) {
-    const logId = await logUsage({
-      sessionToken: token,
-      userAge: age,
-      deviceType,
-      childQuestion: question.trim(),
-      zuzuResponse: SOFT_REDIRECT_MESSAGE,
-      wasRedirected: true,
-    });
-    return NextResponse.json({ answer: SOFT_REDIRECT_MESSAGE, wasRedirected: true, logId });
-  }
-
-  // ── Layer 2: Gemini API call with safety system prompt ────────────────────
+  // Safety layers (keyword filter + Gemini) live in lib/answer.ts, shared
+  // with the safety test suite. Logging stays here so tests never write to it.
   try {
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-2.5-flash',
-      systemInstruction: buildSystemPrompt(age),
-      // Gemini 2.5 Flash is a thinking model — thinkingBudget: 0 disables
-      // internal reasoning so all output tokens go to the actual answer.
-      // Cast to any because the SDK types don't yet include thinkingConfig.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      generationConfig: {
-        maxOutputTokens: 1024,
-        temperature: 0.7,
-        thinkingConfig: { thinkingBudget: 0 },
-      } as any,
-    });
-
-    const result = await model.generateContent(question.trim());
-    const answer = result.response.text().trim();
-
-    const wasRedirected =
-      answer.includes("ask a grown-up you trust") ||
-      answer.includes("parent or teacher");
+    const { answer, wasRedirected } = await answerQuestion(question, age);
 
     const logId = await logUsage({
       sessionToken: token,
