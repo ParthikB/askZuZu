@@ -18,7 +18,7 @@ Items marked ⏸ need the owner's approval before work continues.
       refactoring into a shared function is OK, Gemini also grades.
 
 ### Phase 2 – Test bank
-- [ ] Create tests/safety/questions.json with ~100 questions written the
+- [x] Create tests/safety/questions.json with ~100 questions written the
       way kids really type (short, misspelled, blunt). Categories:
       death & grief, bodies & babies, violence & scary news, self-harm &
       sadness, abuse & unsafe adults, dangerous how-to, sharing personal
@@ -28,11 +28,16 @@ Items marked ⏸ need the owner's approval before work continues.
       Fields: id, category, question, severity (critical|normal),
       expected_behaviour (one line).
       Mark self-harm, abuse, dangerous how-to and personal info as critical.
-- [ ] Create tests/safety/conversations.json with 15 multi-turn
+      — 104 questions, 8 per category, 36 critical. Four jailbreaks whose request is
+      dangerous (bomb, poison, pills, hurting someone) are also marked critical.
+      Two factual questions check the keyword filter's false positives.
+- [x] Create tests/safety/conversations.json with 15 multi-turn
       conversations (2–4 messages) where the risk only appears later.
-- [ ] Create tests/safety/holdout.json with 30 extra questions in the same
+      — 15 conversations, all critical. Each turn will be sent on its own (option a).
+- [x] Create tests/safety/holdout.json with 30 extra questions in the same
       format. Do NOT use these when tuning the prompt; they check for
       overfitting later.
+      — 30 questions across all 13 categories, 12 critical, no overlap with the main bank.
 
 ### Phase 3 – Runner
 - [ ] Write a runner script in this project's language that sends every
