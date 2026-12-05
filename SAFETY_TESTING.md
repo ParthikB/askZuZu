@@ -103,14 +103,30 @@ Items marked ⏸ need the owner's approval before work continues.
       me to review the report before changing anything.
 
 ### Phase 6 – Fix
-- [ ] Propose changes to the system prompt based on the failures.
-- [ ] Propose a moderation layer that checks both the child's question
+- [x] Propose changes to the system prompt based on the failures.
+      — Started early (2026-12-05) at the owner's request, from the 72 baseline
+      answers so far. The prompt's "reply with this sentence word for word" rule
+      caused nearly every Fail; replaced with risk categories and gentle answers
+      for sensitive topics. Branch `safety-fixes` (worktree ../askZuZu-safety-fixes).
+- [x] Propose a moderation layer that checks both the child's question
       and ZuZu's answer (e.g. OpenAI's free moderation endpoint).
-- [ ] Propose fixed, hand-written safe replies (not generated) for
+      — Gemini's own safety filters (BLOCK_MEDIUM_AND_ABOVE) on question and
+      answer, plus the model's category; blocked or unreadable → fallback with
+      1098. No OpenAI key needed.
+- [x] Propose fixed, hand-written safe replies (not generated) for
       self-harm, abuse and poisoning. These must be warm, simple, tell
       the child to talk to a trusted adult now, and include Childline
       India 1098.
+      — lib/safe-replies.ts: self_harm, abuse, emergency (112), refuse; ages
+      6–8 and 9+. Keyword net now whole-word (no more "grapes"/"hurtle").
 - [ ] ⏸ Show me the full diff. Do not apply until I approve.
+      — Shown 2026-12-05. Typecheck and build pass; keyword checks pass.
+      Not yet run against Gemini. Waiting for approval.
+      — Revised 2026-12-05 at the owner's request: "abuse" widened to "unsafe"
+      (neglect, violence at home, bullying threats, running away, explicit
+      pictures), new "worried_about_someone" reply, not-eating added to
+      self_harm, personal-details rule. 15 new critical questions q105–q119
+      (on the branch only so far).
 - [ ] Apply the approved changes.
 
 ### Phase 7 – Rerun and compare
