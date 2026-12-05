@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { updateFeedback, FeedbackRating } from '@/lib/db';
 
 const VALID_TAGS = new Set([
-  'Response was boring',
-  'Response was too complex',
-  'Response was incorrect',
+  "I didn't understand it.",
+  'It is very lengthy.',
+  'It is incorrect.',
 ]);
 
 export async function POST(request: NextRequest): Promise<NextResponse> {

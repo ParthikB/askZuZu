@@ -23,9 +23,9 @@ interface AnswerResult {
 }
 
 const DOWN_TAGS = [
-  'Response was boring',
-  'Response was too complex',
-  'Response was incorrect',
+  "I didn't understand it.",
+  'It is very lengthy.',
+  'It is incorrect.',
 ];
 
 export default function AskScreen({ age, sessionToken, onReset }: AskScreenProps) {

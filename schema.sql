@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS usage_logs (
   was_redirected       BOOLEAN      NOT NULL DEFAULT FALSE,
   time_spent_seconds   INTEGER,                      -- NULL until user clicks "Ask another"
   feedback_rating      TEXT,                         -- 'up' | 'down' | NULL
-  feedback_tags        TEXT[],                       -- e.g. {'Response was boring'}
+  feedback_tags        TEXT[],                       -- e.g. {'It is very lengthy.'}
   word_clicks          TEXT[]                        -- vocabulary badges tapped, e.g. {'photosynthesis'}
 );
 
