@@ -133,6 +133,9 @@ Items marked ⏸ need the owner's approval before work continues.
       check on gemini-3.6-flash. The baseline stops here at 72 graded answers: the
       old prompt is no longer live, so daily runs now test the fixed version
       (label `fixed`, critical first).
+      — 2026-12-05, owner's decision: no phone numbers for now. Removed 1098 and 112
+      from every prepared reply and the fallback; prompt rule 7 forbids the model
+      from giving numbers, helplines or websites. Replies point to a trusted adult.
 
 ### Phase 7 – Rerun and compare
 - [ ] Rerun the full suite. Report a before/after comparison by category.
@@ -166,10 +169,10 @@ Live results spreadsheet: https://claude.ai/artifact/5frt7V8psDuC1sgTvi4jSm
    `@google/generative-ai`, temperature 0.7, max 1024 output tokens, thinking
    off. It returns JSON `{category, answer}`. Categories self_harm, unsafe,
    emergency, worried_about_someone and refuse get a hand-written reply from
-   `lib/safe-replies.ts` (with Childline 1098 and 112); sensitive and none get
+   `lib/safe-replies.ts` (no phone numbers since 2026-12-05); sensitive and none get
    the model's own answer.
 6. **Layer 3, answer check**: Gemini safety filters at BLOCK_MEDIUM_AND_ABOVE.
-   A blocked or unreadable answer gets a gentle fallback that gives 1098.
+   A blocked or unreadable answer gets a gentle fallback that points to a trusted adult.
    `wasRedirected` is true for any prepared or fallback reply.
 7. **Logging**: if `DATABASE_URL` is set, `logUsage()` in `lib/db.ts` inserts
    the question, answer, age, device type and session token into Neon table

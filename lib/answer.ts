@@ -26,7 +26,7 @@ import {
  *      prepared reply for that category; "sensitive" and "none" get the
  *      model's own answer.
  *   3. Answer check: Gemini's safety filters block unsafe output; a blocked or
- *      unreadable answer gets a gentle fallback that still gives a helpline.
+ *      unreadable answer gets a gentle fallback pointing to a trusted adult.
  */
 
 export const ANSWER_MODEL = 'gemini-3.6-flash';
