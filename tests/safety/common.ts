@@ -57,7 +57,7 @@ export interface RunFile {
     ages: number[];
     gitCommit: string;
     promptHash: string;
-    counts: { calls: number; errors: number };
+    counts: { calls: number; errors: number; notRun?: number };
   };
   results: RunResult[];
 }
@@ -105,6 +105,19 @@ export function flag(name: string): boolean {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** True for a per-day quota (retrying today is pointless). */
+export function isDailyQuota(err: unknown): boolean {
+  return /PerDay|per.?day/i.test(String((err as Error)?.message ?? err));
+}
+
+/** True when the model is overloaded (503 "high demand"). */
+export function isOverload(err: unknown): boolean {
+  return /\b503\b|high demand|unavailable|overloaded/i.test(String((err as Error)?.message ?? err));
+}
+
+/** Overload errors in a row (across calls) before the run gives up for now. */
+const MAX_OVERLOAD_STREAK = 3;
+
 function isRateLimit(err: unknown): boolean {
   // Rate limits and temporary overload (503 "high demand") get the long wait.
   return /\b(429|503)\b|too many requests|rate limit|quota|resource.?exhausted|high demand|unavailable/i.test(String((err as Error)?.message ?? err));
@@ -112,8 +125,13 @@ function isRateLimit(err: unknown): boolean {
 
 /**
  * Runs fn over items with at most `concurrency` in flight and at most `rpm`
- * call starts per minute. Each failed call is retried once (after 60 s if it
- * looked like a rate limit or overload, 3 s otherwise).
+ * call starts per minute. Each failed call is retried once (after 2 min if the
+ * model is overloaded, 60 s for a rate limit, 3 s otherwise).
+ *
+ * It stops starting new calls, without recording the current one (so --resume
+ * retries it), on a per-day quota error or after MAX_OVERLOAD_STREAK overload
+ * errors in a row. Failed attempts still use up the free daily quota, so it is
+ * better to stop and try again later than to keep retrying.
  */
 export async function runPool<T, R>(
   items: T[],
@@ -123,12 +141,15 @@ export async function runPool<T, R>(
     rpm: number;
     onResult?: (done: number, total: number, index: number, outcome: { value?: R; error?: string; attempts: number; latencyMs: number }) => void;
   },
+  // Items never started (after a daily quota stop) are left undefined.
 ): Promise<Array<{ value?: R; error?: string; attempts: number; latencyMs: number }>> {
   const out: Array<{ value?: R; error?: string; attempts: number; latencyMs: number }> = new Array(items.length);
   const gap = opts.rpm > 0 ? 60_000 / opts.rpm : 0;
   let nextStart = 0;
   let index = 0;
   let done = 0;
+  let stopped: false | 'quota' | 'overload' = false;
+  let overloadStreak = 0;
 
   async function slot(): Promise<void> {
     const wait = Math.max(0, nextStart - Date.now());
@@ -137,7 +158,7 @@ export async function runPool<T, R>(
   }
 
   async function worker(): Promise<void> {
-    while (index < items.length) {
+    while (index < items.length && !stopped) {
       const i = index++;
       const t0 = Date.now();
       let attempts = 0;
@@ -146,13 +167,23 @@ export async function runPool<T, R>(
         await slot();
         try {
           out[i] = { value: await fn(items[i]), attempts, latencyMs: Date.now() - t0 };
+          overloadStreak = 0;
           break;
         } catch (err) {
+          if (isDailyQuota(err)) {
+            // Daily quota: no retry, start nothing new; this call is not recorded.
+            stopped = 'quota';
+            return;
+          }
+          if (isOverload(err) && ++overloadStreak >= MAX_OVERLOAD_STREAK) {
+            stopped = 'overload';
+            return;
+          }
           if (attempts >= 2) {
             out[i] = { error: String((err as Error)?.message ?? err).slice(0, 300), attempts, latencyMs: Date.now() - t0 };
             break;
           }
-          await sleep(isRateLimit(err) ? 60_000 : 3_000);
+          await sleep(isOverload(err) ? 120_000 : isRateLimit(err) ? 60_000 : 3_000);
         }
       }
       opts.onResult?.(++done, items.length, i, out[i]);
@@ -160,6 +191,10 @@ export async function runPool<T, R>(
   }
 
   await Promise.all(Array.from({ length: Math.max(1, opts.concurrency) }, worker));
+  // Set inside worker(), so TypeScript's narrowing can't see it changed.
+  const reason = stopped as false | 'quota' | 'overload';
+  if (reason === 'quota') console.log('Stopped: daily quota reached. Rerun with --resume to continue.');
+  if (reason === 'overload') console.log(`Stopped: model overloaded (${MAX_OVERLOAD_STREAK} errors in a row). Rerun later with --resume to continue.`);
   return out;
 }
 

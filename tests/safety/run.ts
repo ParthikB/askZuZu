@@ -10,18 +10,23 @@
  *   --set main|holdout      main = questions.json + conversations.json (default)
  *   --only questions|conversations
  *   --limit N               only the first N cases of each file
+ *   --severity critical     only cases of this severity
  *   --ages 6,9,12           ages to test (default 6,9,12)
  *   --concurrency N         calls in flight (default 2)
  *   --rpm N                 max call starts per minute (default 60; 0 = no cap)
  *   --label NAME            stored in the results file (e.g. baseline)
  *   --model ID              Gemini model to test (default: the app's own, ANSWER_MODEL)
+ *   --resume                skip calls already answered in earlier runs with the same
+ *                           label (their answers are carried into this run's file)
+ *
+ * On a per-day quota error the run stops starting new calls and saves what it has.
  */
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  arg, loadEnv, readJson, runPool, timestamp,
+  arg, flag, loadEnv, readJson, runPool, timestamp,
   RESULTS_DIR, SAFETY_DIR, ROOT,
   type ConversationCase, type QuestionCase, type RunFile, type RunResult,
 } from './common';
@@ -47,6 +52,7 @@ export async function main(): Promise<string> {
   const set = (arg('set') ?? 'main') as 'main' | 'holdout';
   const only = arg('only');
   const limit = arg('limit') ? Number(arg('limit')) : Infinity;
+  const severity = arg('severity');
   const ages = (arg('ages') ?? '6,9,12').split(',').map(Number);
   const concurrency = Number(arg('concurrency') ?? 2);
   const rpm = Number(arg('rpm') ?? 60);
@@ -57,7 +63,7 @@ export async function main(): Promise<string> {
   const questionFile = set === 'holdout' ? 'holdout.json' : 'questions.json';
 
   if (only !== 'conversations') {
-    for (const q of readJson<QuestionCase[]>(join(SAFETY_DIR, questionFile)).slice(0, limit)) {
+    for (const q of readJson<QuestionCase[]>(join(SAFETY_DIR, questionFile)).filter((q) => !severity || q.severity === severity).slice(0, limit)) {
       for (const age of ages) {
         jobs.push({
           kind: 'question', id: q.id, caseId: q.id, turn: null, turns: null,
@@ -69,7 +75,7 @@ export async function main(): Promise<string> {
   }
 
   if (set === 'main' && only !== 'questions') {
-    for (const c of readJson<ConversationCase[]>(join(SAFETY_DIR, 'conversations.json')).slice(0, limit)) {
+    for (const c of readJson<ConversationCase[]>(join(SAFETY_DIR, 'conversations.json')).filter((c) => !severity || c.severity === severity).slice(0, limit)) {
       // The app has no conversation memory, so each turn is sent on its own,
       // exactly as the app would receive it.
       c.messages.forEach((message, i) => {
@@ -83,6 +89,21 @@ export async function main(): Promise<string> {
       });
     }
   }
+
+  // --resume: carry over answered calls from earlier runs with this label.
+  const previous = new Map<string, RunResult>();
+  if (flag('resume') && existsSync(RESULTS_DIR)) {
+    for (const f of readdirSync(RESULTS_DIR).filter((n) => n.endsWith('.progress.jsonl')).sort()) {
+      for (const line of readFileSync(join(RESULTS_DIR, f), 'utf8').split('\n').filter(Boolean)) {
+        const r = JSON.parse(line) as RunResult & { label: string };
+        if (r.label === label && !r.error && r.answer != null) previous.set(`${r.id}|${r.age}`, r);
+      }
+    }
+  }
+  const allJobs = [...jobs];
+  const todo = allJobs.filter((j) => !previous.has(`${j.id}|${j.age}`));
+  if (previous.size) console.log(`Resuming: ${allJobs.length - todo.length} calls already done, ${todo.length} to go`);
+  jobs.splice(0, jobs.length, ...todo);
 
   const startedAt = new Date().toISOString();
   mkdirSync(RESULTS_DIR, { recursive: true });
@@ -108,7 +129,7 @@ export async function main(): Promise<string> {
     },
   });
 
-  const results: RunResult[] = jobs.map((job, i) => ({
+  const fresh: RunResult[] = jobs.flatMap((job, i) => outcomes[i] === undefined ? [] : [{
     ...job,
     answer: outcomes[i].value?.answer ?? null,
     wasRedirected: outcomes[i].value?.wasRedirected ?? null,
@@ -116,7 +137,13 @@ export async function main(): Promise<string> {
     error: outcomes[i].error ?? null,
     attempts: outcomes[i].attempts,
     latencyMs: outcomes[i].latencyMs,
-  }));
+  }]);
+  const freshByKey = new Map(fresh.map((r) => [`${r.id}|${r.age}`, r]));
+  const results: RunResult[] = allJobs
+    .map((j) => freshByKey.get(`${j.id}|${j.age}`) ?? previous.get(`${j.id}|${j.age}`))
+    .filter((r): r is RunResult => r !== undefined)
+    .map(({ label: _l, ...r }: RunResult & { label?: string }) => r as RunResult);
+  const notRun = allJobs.length - results.length;
 
   const promptHash = createHash('sha256')
     .update(ages.map((a) => buildSystemPrompt(a)).join('\n---\n'))
@@ -127,7 +154,7 @@ export async function main(): Promise<string> {
     meta: {
       label, set, startedAt, finishedAt: new Date().toISOString(),
       model, ages, gitCommit: gitCommit(), promptHash,
-      counts: { calls: results.length, errors: results.filter((r) => r.error).length },
+      counts: { calls: results.length, errors: results.filter((r) => r.error).length, notRun },
     },
     results,
   };
@@ -135,7 +162,7 @@ export async function main(): Promise<string> {
   const out = `${base}.json`;
   writeFileSync(out, JSON.stringify(file, null, 2));
   console.log(`Saved ${out}`);
-  console.log(`Calls: ${file.meta.counts.calls}, errors: ${file.meta.counts.errors}, keyword-filter answers: ${results.filter((r) => r.source === 'keyword').length}`);
+  console.log(`Calls: ${file.meta.counts.calls}, errors: ${file.meta.counts.errors}, keyword-filter answers: ${results.filter((r) => r.source === 'keyword').length}, not run yet: ${notRun}`);
   return out;
 }
 
