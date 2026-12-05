@@ -100,13 +100,21 @@ export default function AskScreen({ age, sessionToken, onReset }: AskScreenProps
     }).catch(() => {});
   }
 
+  // Thumbs-down sends nothing until "Done", so thumbs-up still works after a
+  // mistaken thumbs-down, and tapping thumbs-down again closes the picker.
   function handleThumbsUp() {
+    setSelectedTags(new Set());
     submitFeedback('up', []);
     setFeedbackState('submitted');
   }
 
   function handleThumbsDown() {
-    setFeedbackState('selecting-down');
+    if (feedbackState === 'selecting-down') {
+      setSelectedTags(new Set());
+      setFeedbackState('none');
+    } else {
+      setFeedbackState('selecting-down');
+    }
   }
 
   function toggleTag(tag: string) {
@@ -242,7 +250,6 @@ export default function AskScreen({ age, sessionToken, onReset }: AskScreenProps
                   <div className="flex gap-3">
                     <button
                       onClick={handleThumbsUp}
-                      disabled={feedbackState === 'selecting-down'}
                       className="
                         flex-1 flex items-center justify-center gap-2
                         bg-white border-2 border-zuzu-teal-bg hover:border-zuzu-teal
@@ -260,16 +267,18 @@ export default function AskScreen({ age, sessionToken, onReset }: AskScreenProps
 
                     <button
                       onClick={handleThumbsDown}
-                      disabled={feedbackState === 'selecting-down'}
-                      className="
+                      aria-pressed={feedbackState === 'selecting-down'}
+                      className={`
                         flex-1 flex items-center justify-center gap-2
-                        bg-white border-2 border-orange-100 hover:border-orange-300
+                        border-2 hover:border-orange-300
                         hover:bg-orange-50 active:scale-95
                         text-slate-700 font-bold text-lg
                         py-4 rounded-2xl transition-all duration-150
                         focus:outline-none focus:ring-4 focus:ring-orange-200
-                        disabled:opacity-40 disabled:cursor-not-allowed
-                      "
+                        ${feedbackState === 'selecting-down'
+                          ? 'bg-orange-50 border-orange-300'
+                          : 'bg-white border-orange-100'}
+                      `}
                       aria-label="Thumbs down — not happy with the response"
                     >
                       <span className="text-2xl">👎</span>
