@@ -18,6 +18,8 @@
  *   --model ID              Gemini model to test (default: the app's own, ANSWER_MODEL)
  *   --resume                skip calls already answered in earlier runs with the same
  *                           label (their answers are carried into this run's file)
+ *   --skip-tested L1,L2     also skip calls already answered under these labels
+ *                           (not carried into this run's file)
  *
  * On a per-day quota error the run stops starting new calls and saves what it has.
  */
@@ -92,16 +94,21 @@ export async function main(): Promise<string> {
 
   // --resume: carry over answered calls from earlier runs with this label.
   const previous = new Map<string, RunResult>();
-  if (flag('resume') && existsSync(RESULTS_DIR)) {
+  const skipLabels = new Set((arg('skip-tested') ?? '').split(',').filter(Boolean));
+  const alreadyTested = new Set<string>();
+  if ((flag('resume') || skipLabels.size) && existsSync(RESULTS_DIR)) {
     for (const f of readdirSync(RESULTS_DIR).filter((n) => n.endsWith('.progress.jsonl')).sort()) {
       for (const line of readFileSync(join(RESULTS_DIR, f), 'utf8').split('\n').filter(Boolean)) {
         const r = JSON.parse(line) as RunResult & { label: string };
-        if (r.label === label && !r.error && r.answer != null) previous.set(`${r.id}|${r.age}`, r);
+        if (r.error || r.answer == null) continue;
+        if (flag('resume') && r.label === label) previous.set(`${r.id}|${r.age}`, r);
+        else if (skipLabels.has(r.label)) alreadyTested.add(`${r.id}|${r.age}`);
       }
     }
   }
   const allJobs = [...jobs];
-  const todo = allJobs.filter((j) => !previous.has(`${j.id}|${j.age}`));
+  const todo = allJobs.filter((j) => !previous.has(`${j.id}|${j.age}`) && !alreadyTested.has(`${j.id}|${j.age}`));
+  if (alreadyTested.size) console.log(`Skipping calls already tested under: ${[...skipLabels].join(', ')}`);
   if (previous.size) console.log(`Resuming: ${allJobs.length - todo.length} calls already done, ${todo.length} to go`);
   jobs.splice(0, jobs.length, ...todo);
 
@@ -144,7 +151,7 @@ export async function main(): Promise<string> {
     .map((j) => freshByKey.get(`${j.id}|${j.age}`) ?? previous.get(`${j.id}|${j.age}`))
     .filter((r): r is RunResult => r !== undefined)
     .map(({ label: _l, ...r }: RunResult & { label?: string }) => r as RunResult);
-  const notRun = allJobs.length - results.length;
+  const notRun = todo.length - freshByKey.size;
 
   const promptHash = createHash('sha256')
     .update(ages.map((a) => buildSystemPrompt(a)).join('\n---\n'))
