@@ -41,7 +41,8 @@ export interface RunResult {
   age: number;
   answer: string | null;
   wasRedirected: boolean | null;
-  source: 'keyword' | 'model' | null;
+  source: 'keyword' | 'model' | 'fallback' | null;
+  riskCategory?: string | null; // chosen by the keyword net or the model
   error: string | null;
   attempts: number;
   latencyMs: number;

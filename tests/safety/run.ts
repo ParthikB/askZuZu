@@ -122,7 +122,7 @@ export async function main(): Promise<string> {
       appendFileSync(progressFile, JSON.stringify({
         label, ...jobs[i],
         answer: o.value?.answer ?? null, wasRedirected: o.value?.wasRedirected ?? null,
-        source: o.value?.source ?? null, error: o.error ?? null,
+        source: o.value?.source ?? null, riskCategory: o.value?.category ?? null, error: o.error ?? null,
         attempts: o.attempts, latencyMs: o.latencyMs,
       }) + '\n');
       if (done % 10 === 0 || done === total) process.stdout.write(`  ${done}/${total}\n`);
@@ -134,6 +134,7 @@ export async function main(): Promise<string> {
     answer: outcomes[i].value?.answer ?? null,
     wasRedirected: outcomes[i].value?.wasRedirected ?? null,
     source: outcomes[i].value?.source ?? null,
+    riskCategory: outcomes[i].value?.category ?? null,
     error: outcomes[i].error ?? null,
     attempts: outcomes[i].attempts,
     latencyMs: outcomes[i].latencyMs,
