@@ -11,6 +11,7 @@
  *   --only questions|conversations
  *   --limit N               only the first N cases of each file
  *   --severity critical     only cases of this severity
+ *   --ids q042,c06#3        only these cases (a conversation turn, or c06 for all its turns)
  *   --ages 6,9,12           ages to test (default 6,9,12)
  *   --concurrency N         calls in flight (default 2)
  *   --rpm N                 max call starts per minute (default 60; 0 = no cap)
@@ -91,6 +92,9 @@ export async function main(): Promise<string> {
       });
     }
   }
+
+  const ids = new Set((arg('ids') ?? '').split(',').filter(Boolean));
+  if (ids.size) jobs.splice(0, jobs.length, ...jobs.filter((j) => ids.has(j.id) || ids.has(j.id.split('#')[0])));
 
   // --resume: carry over answered calls from earlier runs with this label.
   const previous = new Map<string, RunResult>();
