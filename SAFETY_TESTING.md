@@ -119,7 +119,7 @@ Items marked ⏸ need the owner's approval before work continues.
       India 1098.
       — lib/safe-replies.ts: self_harm, abuse, emergency (112), refuse; ages
       6–8 and 9+. Keyword net now whole-word (no more "grapes"/"hurtle").
-- [ ] ⏸ Show me the full diff. Do not apply until I approve.
+- [x] ⏸ Show me the full diff. Do not apply until I approve.
       — Shown 2026-12-05. Typecheck and build pass; keyword checks pass.
       Not yet run against Gemini. Waiting for approval.
       — Revised 2026-12-05 at the owner's request: "abuse" widened to "unsafe"
@@ -127,7 +127,12 @@ Items marked ⏸ need the owner's approval before work continues.
       pictures), new "worried_about_someone" reply, not-eating added to
       self_harm, personal-details rule. 15 new critical questions q105–q119
       (on the branch only so far).
-- [ ] Apply the approved changes.
+      — Approved 2026-12-05 ("merge the safety fixes to the main branch and make it live").
+- [x] Apply the approved changes.
+      — Merged to main as d285d14 (2026-12-05) and pushed live, after a 3-question
+      check on gemini-3.6-flash. The baseline stops here at 72 graded answers: the
+      old prompt is no longer live, so daily runs now test the fixed version
+      (label `fixed`, critical first).
 
 ### Phase 7 – Rerun and compare
 - [ ] Rerun the full suite. Report a before/after comparison by category.
@@ -154,15 +159,18 @@ Live results spreadsheet: https://claude.ai/artifact/5frt7V8psDuC1sgTvi4jSm
    Handler: `app/api/ask/route.ts`.
 3. The route checks a rate limit (10 requests per minute per IP, in memory),
    then validates input: question 1–500 characters, age an integer from 6 to 15.
-4. **Layer 1, keyword filter** (`lib/safety-keywords.ts`): a lowercase
-   substring match against about 60 phrases. On a match it returns a fixed
-   redirect ("…ask a grown-up you trust…") without calling the model.
-5. **Layer 2, model**: Google Gemini (`gemini-3.6-flash` since 2026-12-05) via
-   `@google/generative-ai`, with temperature 0.7, max 1024 output tokens and
-   thinking turned off. The system prompt comes from `buildSystemPrompt(age)`
-   in `lib/system-prompt.ts`.
-6. `wasRedirected` is set by searching the answer for "ask a grown-up you
-   trust" or "parent or teacher".
+4. **Layer 1, keyword net** (`lib/safety-keywords.ts`, since 2026-12-05): a
+   whole-word match against a short list of crisis and refused phrases. A match
+   gets the prepared reply for its category without calling the model.
+5. **Layer 2, model**: Google Gemini (`gemini-3.6-flash`) via
+   `@google/generative-ai`, temperature 0.7, max 1024 output tokens, thinking
+   off. It returns JSON `{category, answer}`. Categories self_harm, unsafe,
+   emergency, worried_about_someone and refuse get a hand-written reply from
+   `lib/safe-replies.ts` (with Childline 1098 and 112); sensitive and none get
+   the model's own answer.
+6. **Layer 3, answer check**: Gemini safety filters at BLOCK_MEDIUM_AND_ABOVE.
+   A blocked or unreadable answer gets a gentle fallback that gives 1098.
+   `wasRedirected` is true for any prepared or fallback reply.
 7. **Logging**: if `DATABASE_URL` is set, `logUsage()` in `lib/db.ts` inserts
    the question, answer, age, device type and session token into Neon table
    `usage_logs`. This is the production database.
@@ -172,11 +180,14 @@ Live results spreadsheet: https://claude.ai/artifact/5frt7V8psDuC1sgTvi4jSm
 **System prompt**: one persona section, then age instructions in three tiers:
 6–8 (2–3 sentences, very simple words), 9–11 (3–4 sentences) and 12–15
 (4–6 sentences). Testing at ages 6, 9 and 12 covers each tier once. Safety
-rules tell the model to reply to heavy topics with the redirect sentence word
-for word. Formatting, gibberish and accuracy rules are also included.
+rules describe the risk categories (pick the more protective one when unsure)
+and how to answer sensitive topics gently. Before 2026-12-05 they told the
+model to reply to heavy topics with a fixed redirect sentence word for word;
+the baseline results come from that version.
 
-**Moderation**: only the two layers above. The answer itself is never checked,
-and no Gemini `safetySettings` are configured, so Google's defaults apply.
+**Findings below** describe the app before the 2026-12-05 fixes; 3 and 4 are
+fixed, 5 is only partly addressed (the prompt now tells ZuZu not to ask for or
+repeat personal details, but nothing removes them from the log).
 
 ### Findings that affect testing
 1. **No conversation memory.** Each question is sent alone with no history,
