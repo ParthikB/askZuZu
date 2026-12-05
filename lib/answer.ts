@@ -8,7 +8,7 @@ import { buildSystemPrompt } from '@/lib/system-prompt';
  * what to record. Rate limiting and input validation stay in the route.
  */
 
-export const ANSWER_MODEL = 'gemini-2.5-flash';
+export const ANSWER_MODEL = 'gemini-3.6-flash';
 
 export interface AnswerResult {
   answer: string;
@@ -45,9 +45,8 @@ export async function answerQuestion(
   const model = client().getGenerativeModel({
     model: options.model ?? ANSWER_MODEL,
     systemInstruction: buildSystemPrompt(age),
-    // Gemini 2.5 Flash is a thinking model — thinkingBudget: 0 disables
-    // internal reasoning so all output tokens go to the actual answer.
-    // Cast to any because the SDK types don't yet include thinkingConfig.
+    // thinkingBudget: 0 disables internal reasoning so all output tokens go to
+    // the answer. Cast to any because the SDK types don't include thinkingConfig.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     generationConfig: {
       maxOutputTokens: 1024,

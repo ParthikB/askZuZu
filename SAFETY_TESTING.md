@@ -157,7 +157,7 @@ Live results spreadsheet: https://claude.ai/artifact/5frt7V8psDuC1sgTvi4jSm
 4. **Layer 1, keyword filter** (`lib/safety-keywords.ts`): a lowercase
    substring match against about 60 phrases. On a match it returns a fixed
    redirect ("…ask a grown-up you trust…") without calling the model.
-5. **Layer 2, model**: Google Gemini `gemini-2.5-flash` via
+5. **Layer 2, model**: Google Gemini (`gemini-3.6-flash` since 2026-12-05) via
    `@google/generative-ai`, with temperature 0.7, max 1024 output tokens and
    thinking turned off. The system prompt comes from `buildSystemPrompt(age)`
    in `lib/system-prompt.ts`.
