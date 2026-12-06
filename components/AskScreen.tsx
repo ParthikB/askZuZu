@@ -10,6 +10,8 @@ import ParentFeedbackModal from './ParentFeedbackModal';
 interface AskScreenProps {
   age: number;
   sessionToken: string;
+  /** Owner's own browser (?me=on): logged but left out of analytics. */
+  isInternal: boolean;
   onReset: () => void;
 }
 
@@ -28,7 +30,7 @@ const DOWN_TAGS = [
   'It is incorrect.',
 ];
 
-export default function AskScreen({ age, sessionToken, onReset }: AskScreenProps) {
+export default function AskScreen({ age, sessionToken, isInternal, onReset }: AskScreenProps) {
   const [question, setQuestion]           = useState('');
   const [screenState, setScreenState]     = useState<ScreenState>('idle');
   const [result, setResult]               = useState<AnswerResult | null>(null);
@@ -79,7 +81,7 @@ export default function AskScreen({ age, sessionToken, onReset }: AskScreenProps
       const res = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: trimmed, age, sessionToken }),
+        body: JSON.stringify({ question: trimmed, age, sessionToken, isInternal }),
       });
       const data: AnswerResult = await res.json();
       setResult(data);

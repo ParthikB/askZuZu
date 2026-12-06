@@ -11,18 +11,37 @@ export default function Home() {
   const [age, setAge] = useState<number>(10);
   // In-memory session token — resets on page refresh, never stored persistently.
   const [sessionToken] = useState<string>(() => crypto.randomUUID());
+  // Owner/testing mode: visit /?me=on once to mark this browser, /?me=off to
+  // clear it. Marked visits and questions are still logged, with
+  // is_internal = true, so analytics can leave them out.
+  const [isInternal, setIsInternal] = useState(false);
 
   // Session tracker — fires on every load to capture repeat rate.
   useEffect(() => {
+    const url = new URL(window.location.href);
+    const me = url.searchParams.get('me');
+    if (me === 'on') localStorage.setItem('zuzu_internal', 'true');
+    if (me === 'off') localStorage.removeItem('zuzu_internal');
+    if (me !== null) {
+      url.searchParams.delete('me');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+    const internal = localStorage.getItem('zuzu_internal') === 'true';
+    setIsInternal(internal);
+
     const isRepeat = !!localStorage.getItem('zuzu_visited');
     if (!isRepeat) {
       localStorage.setItem('zuzu_visited', 'true');
-      fetch('/api/log/open', { method: 'POST' }).catch(() => {});
+      fetch('/api/log/open', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isInternal: internal }),
+      }).catch(() => {});
     }
     fetch('/api/log/session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isRepeat }),
+      body: JSON.stringify({ isRepeat, isInternal: internal }),
     }).catch(() => {});
   }, []);
 
@@ -31,9 +50,28 @@ export default function Home() {
     setScreen('ask');
   }
 
+  const badge = isInternal ? (
+    <div
+      className="fixed bottom-3 left-3 z-50 rounded-full bg-slate-800/80 px-3 py-1 text-xs font-semibold text-white"
+      title="This browser is marked as yours (?me=on). Visit /?me=off to undo."
+    >
+      Testing mode · not counted
+    </div>
+  ) : null;
+
   if (screen === 'ask') {
-    return <AskScreen age={age} sessionToken={sessionToken} onReset={() => setScreen('age-picker')} />;
+    return (
+      <>
+        {badge}
+        <AskScreen age={age} sessionToken={sessionToken} isInternal={isInternal} onReset={() => setScreen('age-picker')} />
+      </>
+    );
   }
 
-  return <AgePicker onAgeSelected={handleAgeSelected} />;
+  return (
+    <>
+      {badge}
+      <AgePicker onAgeSelected={handleAgeSelected} />
+    </>
+  );
 }

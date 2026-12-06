@@ -46,26 +46,41 @@ const sql = neon(connectionString());
 
 const RANGES = { '24h': '24 hours', '7d': '7 days', '30d': '30 days', '90d': '90 days', all: '100 years' };
 
-async function load(range) {
+// The is_internal marker (owner's own visits, ?me=on) may not exist yet on an
+// older database; check once and only filter when it does.
+let hasMarker = null;
+async function markerExists() {
+  if (hasMarker === null) {
+    const rows = await sql`SELECT count(*)::int AS n FROM information_schema.columns
+      WHERE table_schema = 'public' AND column_name = 'is_internal'
+        AND table_name IN ('usage_logs', 'session_opens', 'unique_opens')`;
+    hasMarker = rows[0].n === 3;
+  }
+  return hasMarker;
+}
+
+async function load(range, includeMine) {
   const since = RANGES[range] ?? RANGES['30d'];
+  const marker = await markerExists();
+  const notMine = marker && !includeMine ? 'AND NOT is_internal' : '';
   // One READ ONLY transaction: nothing here can write, whatever the role allows.
   const [questions, visits, firstVisits, feedback] = await sql.transaction(
     [
       sql.query(
         `SELECT id, session_token, user_age, device_type, timestamp, child_question, zuzu_response,
                 was_redirected, time_spent_seconds, feedback_rating, feedback_tags, word_clicks
-           FROM usage_logs WHERE timestamp > now() - $1::interval
+           FROM usage_logs WHERE timestamp > now() - $1::interval ${notMine}
           ORDER BY timestamp DESC LIMIT ${MAX_ROWS}`,
         [since],
       ),
       sql.query(
         `SELECT timestamp, device_type, is_repeat FROM session_opens
-          WHERE timestamp > now() - $1::interval ORDER BY timestamp LIMIT ${MAX_ROWS}`,
+          WHERE timestamp > now() - $1::interval ${notMine} ORDER BY timestamp LIMIT ${MAX_ROWS}`,
         [since],
       ),
       sql.query(
         `SELECT timestamp, device_type FROM unique_opens
-          WHERE timestamp > now() - $1::interval ORDER BY timestamp LIMIT ${MAX_ROWS}`,
+          WHERE timestamp > now() - $1::interval ${notMine} ORDER BY timestamp LIMIT ${MAX_ROWS}`,
         [since],
       ),
       sql.query(
@@ -76,7 +91,7 @@ async function load(range) {
     ],
     { readOnly: true },
   );
-  return { range, generatedAt: new Date().toISOString(), questions, visits, firstVisits, feedback };
+  return { range, includeMine, marker, generatedAt: new Date().toISOString(), questions, visits, firstVisits, feedback };
 }
 
 const page = () => readFileSync(join(HERE, 'index.html'));
@@ -85,7 +100,7 @@ createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`);
   try {
     if (url.pathname === '/api/data') {
-      const data = await load(url.searchParams.get('range') ?? '30d');
+      const data = await load(url.searchParams.get('range') ?? '30d', url.searchParams.get('mine') === 'include');
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(JSON.stringify(data));
       return;

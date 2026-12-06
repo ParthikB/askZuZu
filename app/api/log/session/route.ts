@@ -9,12 +9,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
 
-  const { isRepeat } = body as Record<string, unknown>;
+  const { isRepeat, isInternal } = body as Record<string, unknown>;
   if (typeof isRepeat !== 'boolean') {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
 
   const deviceType = detectDeviceType(request.headers.get('user-agent') ?? '');
-  await logSessionOpen(deviceType, isRepeat);
+  await logSessionOpen(deviceType, isRepeat, isInternal === true);
   return NextResponse.json({ ok: true });
 }

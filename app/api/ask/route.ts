@@ -72,7 +72,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
     );
   }
 
-  const { question, age, sessionToken } = body as Record<string, unknown>;
+  const { question, age, sessionToken, isInternal } = body as Record<string, unknown>;
 
   if (typeof question !== 'string' || question.trim().length === 0 || question.length > 500) {
     return NextResponse.json(
@@ -106,6 +106,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
       childQuestion: question.trim(),
       zuzuResponse: answer,
       wasRedirected,
+      isInternal: isInternal === true,
     });
 
     return NextResponse.json({ answer, wasRedirected, logId });

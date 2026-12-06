@@ -13,6 +13,8 @@ interface LogUsageParams {
   childQuestion: string;
   zuzuResponse: string;
   wasRedirected: boolean;
+  /** True when the owner marked this browser with ?me=on (excluded from analytics). */
+  isInternal: boolean;
 }
 
 /**
@@ -25,10 +27,10 @@ export async function logUsage(params: LogUsageParams): Promise<number | null> {
   try {
     const rows = await sql`
       INSERT INTO usage_logs
-        (session_token, user_age, device_type, child_question, zuzu_response, was_redirected)
+        (session_token, user_age, device_type, child_question, zuzu_response, was_redirected, is_internal)
       VALUES
         (${params.sessionToken}, ${params.userAge}, ${params.deviceType},
-         ${params.childQuestion}, ${params.zuzuResponse}, ${params.wasRedirected})
+         ${params.childQuestion}, ${params.zuzuResponse}, ${params.wasRedirected}, ${params.isInternal})
       RETURNING id
     `;
     return (rows[0] as { id: number }).id;
@@ -112,10 +114,10 @@ export async function logWordClick(logId: number, word: string): Promise<void> {
  * Records every session open (new and repeat).
  * is_repeat = false on first visit, true on every return visit.
  */
-export async function logSessionOpen(deviceType: DeviceType, isRepeat: boolean): Promise<void> {
+export async function logSessionOpen(deviceType: DeviceType, isRepeat: boolean, isInternal: boolean): Promise<void> {
   if (!sql) return;
   try {
-    await sql`INSERT INTO session_opens (device_type, is_repeat) VALUES (${deviceType}, ${isRepeat})`;
+    await sql`INSERT INTO session_opens (device_type, is_repeat, is_internal) VALUES (${deviceType}, ${isRepeat}, ${isInternal})`;
   } catch (err) {
     console.error('DB logSessionOpen error:', err);
   }
@@ -126,10 +128,10 @@ export async function logSessionOpen(deviceType: DeviceType, isRepeat: boolean):
  * (enforced client-side via the zuzu_visited localStorage key).
  * Stores only timestamp (auto-set by DB) + device type — no PII.
  */
-export async function logUniqueOpen(deviceType: DeviceType): Promise<void> {
+export async function logUniqueOpen(deviceType: DeviceType, isInternal: boolean): Promise<void> {
   if (!sql) return;
   try {
-    await sql`INSERT INTO unique_opens (device_type) VALUES (${deviceType})`;
+    await sql`INSERT INTO unique_opens (device_type, is_internal) VALUES (${deviceType}, ${isInternal})`;
   } catch (err) {
     console.error('DB logUniqueOpen error:', err);
   }

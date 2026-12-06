@@ -52,3 +52,10 @@ CREATE TABLE IF NOT EXISTS session_opens (
 );
 
 CREATE INDEX IF NOT EXISTS idx_session_opens_timestamp ON session_opens (timestamp);
+
+-- Owner/testing marker (added 2026-12-06). Visiting the site with ?me=on marks
+-- a browser; its visits and questions are stored with is_internal = true so
+-- analytics can leave them out. Run before deploying the code that writes it.
+ALTER TABLE usage_logs    ADD COLUMN IF NOT EXISTS is_internal BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE session_opens ADD COLUMN IF NOT EXISTS is_internal BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE unique_opens  ADD COLUMN IF NOT EXISTS is_internal BOOLEAN NOT NULL DEFAULT FALSE;

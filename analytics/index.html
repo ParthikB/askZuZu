@@ -172,7 +172,11 @@
       <button data-range="90d">90 days</button>
       <button data-range="all">All time</button>
     </div>
-    <span class="note">Times in IST · includes your own test questions</span>
+    <div class="seg" role="group" aria-label="Your own visits" id="mine">
+      <button data-mine="exclude">Hide my visits</button>
+      <button data-mine="include">Include my visits</button>
+    </div>
+    <span class="note" id="mineNote">Times in IST</span>
   </div>
 
   <div id="err"></div>
@@ -389,7 +393,7 @@
   }
 
   // ── Render ───────────────────────────────────────────────────────────────
-  let state = { range: localStorage.getItem('zz-range') || '7d', data: null };
+  let state = { range: localStorage.getItem('zz-range') || '7d', mine: localStorage.getItem('zz-mine') || 'exclude', data: null };
 
   function tile(label, value, hint) {
     return el('div', { class: 'tile' },
@@ -543,13 +547,18 @@
     }
 
     $('updated').textContent = `Read-only · this computer only · updated ${timeLabel(d.generatedAt)}`;
+    $('mineNote').textContent = !d.marker
+      ? 'Times in IST · your visits cannot be hidden until the database has the is_internal column'
+      : d.includeMine ? 'Times in IST · including your own visits'
+      : 'Times in IST · your marked visits hidden (visits before you set ?me=on still count)';
   }
 
   async function load() {
     document.body.classList.add('loading');
     for (const b of document.querySelectorAll('#ranges button')) b.setAttribute('aria-pressed', String(b.dataset.range === state.range));
+    for (const b of document.querySelectorAll('#mine button')) b.setAttribute('aria-pressed', String(b.dataset.mine === state.mine));
     try {
-      const res = await fetch(`/api/data?range=${encodeURIComponent(state.range)}`);
+      const res = await fetch(`/api/data?range=${encodeURIComponent(state.range)}&mine=${state.mine}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || res.statusText);
       state.data = json; $('err').replaceChildren(); render();
@@ -564,6 +573,10 @@
     state.range = b.dataset.range; localStorage.setItem('zz-range', state.range); load();
   });
   $('refresh').addEventListener('click', load);
+  $('mine').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.mine = b.dataset.mine; localStorage.setItem('zz-mine', state.mine); load();
+  });
   $('hideText').addEventListener('click', (e) => {
     const on = document.body.classList.toggle('hide-text');
     e.currentTarget.setAttribute('aria-pressed', String(on));
