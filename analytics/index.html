@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZuZu analytics</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --series-1-wash: rgba(37,125,224,0.10);
+    --hover-wash: rgba(11,11,11,0.04);
+    --good: #0aac23;
+    --critical: #dc3c3d;
+    --good-text: #006c10;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --series-1: #338ced; --series-2: #e76624; --series-1-wash: rgba(51,140,237,0.14);
+      --hover-wash: rgba(255,255,255,0.05); --good-text: #53c556;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624; --series-1-wash: rgba(51,140,237,0.14);
+    --hover-wash: rgba(255,255,255,0.05); --good-text: #53c556;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body.viz-root {
+    background: var(--page); color: var(--text-primary);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .brand h1 { font-size: 22px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+  .brand p { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; }
+  .tools { display: flex; gap: 8px; align-items: center; }
+
+  .seg { display: inline-flex; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button {
+    border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px;
+    padding: 6px 12px; border-radius: 7px; cursor: pointer;
+  }
+  .seg button:hover { background: var(--hover-wash); color: var(--text-primary); }
+  .seg button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); font-weight: 600; }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 9px; cursor: pointer;
+  }
+  .btn:hover { background: var(--hover-wash); }
+  button:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+
+  .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+  .filters .note { color: var(--text-secondary); font-size: 12px; margin-left: auto; }
+
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; min-width: 0; }
+  .span-12 { grid-column: span 12; } .span-8 { grid-column: span 8; } .span-6 { grid-column: span 6; } .span-4 { grid-column: span 4; }
+  @media (max-width: 900px) { .span-8, .span-6, .span-4 { grid-column: span 12; } }
+
+  .card h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .card .sub { color: var(--text-secondary); font-size: 12.5px; margin: 2px 0 14px; }
+
+  .hero { display: flex; gap: 32px; align-items: flex-end; flex-wrap: wrap; }
+  .hero .big { font-size: 56px; font-weight: 650; line-height: 1; letter-spacing: -0.02em; }
+  .hero .label { color: var(--text-secondary); font-size: 13px; margin-bottom: 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; flex: 1; min-width: 300px; }
+  .tile { padding: 4px 18px; border-left: 1px solid var(--grid); }
+  .tile .label { font-size: 12.5px; margin-bottom: 4px; }
+  .tile .value { font-size: 24px; font-weight: 600; line-height: 1.15; }
+  .tile .hint { color: var(--text-secondary); font-size: 12px; }
+
+  svg { display: block; overflow: visible; }
+  svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .bar { fill: var(--series-1); transition: opacity .12s; }
+  .hit { fill: transparent; cursor: default; }
+  .hit:hover + .bar, .hit:focus + .bar { opacity: .75; }
+  .gridline { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
+  .baseline { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+
+  .segbar { display: flex; gap: 2px; height: 28px; margin: 6px 0 10px; }
+  .segbar > div {
+    border-radius: 4px; display: flex; align-items: center; padding: 0 8px;
+    color: #fff; font-size: 12px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: visible;
+  }
+  .segbar > div[data-empty] { color: transparent; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--text-secondary); font-size: 12.5px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .legend b { color: var(--text-primary); font-weight: 600; margin-left: 4px; }
+  .pair { display: grid; gap: 18px; }
+
+  .hbars { display: grid; gap: 8px; }
+  .hrow { display: grid; grid-template-columns: minmax(90px, 34%) 1fr 36px; gap: 10px; align-items: center; font-size: 13px; }
+  .hrow .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hrow .track { height: 12px; }
+  .hrow .fill { height: 12px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .hrow .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+
+  .empty { color: var(--text-secondary); font-size: 13px; padding: 18px 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.q { cursor: pointer; }
+  tr.q:hover td { background: var(--hover-wash); }
+  tr.answer td { color: var(--text-secondary); background: var(--hover-wash); font-size: 12.5px; }
+  .tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .scroll { max-height: 520px; overflow: auto; }
+  body.hide-text .qtext { filter: blur(5px); user-select: none; }
+
+  details.data { margin-top: 10px; }
+  details.data summary { color: var(--text-secondary); font-size: 12px; cursor: pointer; list-style: none; }
+  details.data summary::before { content: "▸ "; }
+  details.data[open] summary::before { content: "▾ "; }
+  details.data table { margin-top: 6px; }
+
+  #tip {
+    position: fixed; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .08s;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 8px 10px; font-size: 12px; min-width: 110px;
+  }
+  #tip .v { font-size: 15px; font-weight: 650; color: var(--text-primary); }
+  #tip .k { color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+  #tip .k i { width: 12px; height: 2px; display: inline-block; background: var(--series-1); }
+
+  .loading main { opacity: .45; transition: opacity .15s; }
+  .error { background: var(--surface-1); border: 1px solid var(--border); border-left: 3px solid var(--critical); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>ZuZu analytics</h1>
+      <p id="updated">Loading…</p>
+    </div>
+    <div class="tools">
+      <button class="btn" id="hideText" aria-pressed="false" title="Blur question text, for screen sharing">Hide questions</button>
+      <div class="seg" role="group" aria-label="Theme">
+        <button data-theme-choice="auto" aria-pressed="true">Auto</button>
+        <button data-theme-choice="light" aria-pressed="false">Light</button>
+        <button data-theme-choice="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="btn" id="refresh">Refresh</button>
+    </div>
+  </header>
+
+  <div class="filters">
+    <div class="seg" role="group" aria-label="Date range" id="ranges">
+      <button data-range="24h">Last 24 hours</button>
+      <button data-range="7d">7 days</button>
+      <button data-range="30d">30 days</button>
+      <button data-range="90d">90 days</button>
+      <button data-range="all">All time</button>
+    </div>
+    <span class="note">Times in IST · includes your own test questions</span>
+  </div>
+
+  <div id="err"></div>
+
+  <main class="grid">
+    <section class="card span-12">
+      <div class="hero">
+        <div>
+          <div class="label">Questions asked</div>
+          <div class="big" id="kQuestions">–</div>
+        </div>
+        <div class="tiles" id="tiles"></div>
+      </div>
+    </section>
+
+    <section class="card span-8">
+      <h2 id="trendTitle">Questions per day</h2>
+      <p class="sub" id="trendSub"></p>
+      <div id="trend"></div>
+    </section>
+
+    <section class="card span-4">
+      <h2>Visits</h2>
+      <p class="sub">Every time the app was opened</p>
+      <div class="pair" id="visitSplits"></div>
+    </section>
+
+    <section class="card span-6">
+      <h2>Busiest hours</h2>
+      <p class="sub">Questions by hour of day, IST</p>
+      <div id="hours"></div>
+    </section>
+
+    <section class="card span-6">
+      <h2>Ages picked</h2>
+      <p class="sub">The age chosen before each question</p>
+      <div id="ages"></div>
+    </section>
+
+    <section class="card span-4">
+      <h2>Answer feedback</h2>
+      <p class="sub">Thumbs up or down under an answer</p>
+      <div id="feedback"></div>
+    </section>
+
+    <section class="card span-4">
+      <h2>Words tapped</h2>
+      <p class="sub">Vocabulary badges children opened</p>
+      <div id="words"></div>
+    </section>
+
+    <section class="card span-4">
+      <h2>Safety replies</h2>
+      <p class="sub">Questions that got a prepared safety reply</p>
+      <div id="safety"></div>
+    </section>
+
+    <section class="card span-12">
+      <h2>Recent questions</h2>
+      <p class="sub">Newest first · click a row to see ZuZu's answer</p>
+      <div class="scroll" id="recent"></div>
+    </section>
+
+    <section class="card span-12">
+      <h2>Parent feedback</h2>
+      <p class="sub">From the Parent Feedback form</p>
+      <div id="parents"></div>
+    </section>
+  </main>
+</div>
+<div id="tip" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+  const IST_OFFSET = 330 * 60 * 1000;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k === 'style') n.setAttribute('style', v);
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v);
+    }
+    for (const kid of kids) if (kid != null) n.append(kid);
+    return n;
+  };
+  const svgEl = (tag, attrs = {}) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    return n;
+  };
+  const fmt = (n) => (n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'K' : n.toLocaleString('en-IN'));
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '–');
+  const ist = (ts) => new Date(new Date(ts).getTime() + IST_OFFSET);
+  const dayKey = (ts) => ist(ts).toISOString().slice(0, 10);
+  const hourOf = (ts) => ist(ts).getUTCHours();
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const dayLabel = (key) => { const [, m, d] = key.split('-'); return `${+d} ${MONTHS[+m - 1]}`; };
+  const timeLabel = (ts) => {
+    const d = ist(ts);
+    const hh = d.getUTCHours(), mm = String(d.getUTCMinutes()).padStart(2, '0');
+    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${(hh % 12) || 12}:${mm} ${hh < 12 ? 'am' : 'pm'}`;
+  };
+  const hourName = (h) => `${(h % 12) || 12} ${h < 12 ? 'am' : 'pm'}`;
+
+  // ── Tooltip ──────────────────────────────────────────────────────────────
+  const tip = $('tip');
+  function showTip(evt, value, key) {
+    tip.replaceChildren(el('div', { class: 'v', text: value }), el('div', { class: 'k' }, el('i'), document.createTextNode(key)));
+    const r = evt.target.getBoundingClientRect();
+    const x = evt.clientX ?? r.left + r.width / 2, y = evt.clientY ?? r.top;
+    tip.style.opacity = 1;
+    const w = tip.offsetWidth;
+    tip.style.left = Math.min(window.innerWidth - w - 8, Math.max(8, x - w / 2)) + 'px';
+    tip.style.top = Math.max(8, y - tip.offsetHeight - 14) + 'px';
+  }
+  const hideTip = () => { tip.style.opacity = 0; };
+
+  // ── Column chart (single series) ─────────────────────────────────────────
+  function niceMax(v) {
+    if (v <= 4) return Math.max(1, v);
+    const step = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const m of [1, 2, 2.5, 5, 10]) if (m * step >= v) return m * step;
+    return v;
+  }
+  function columns(container, items, { seriesName, labelEvery = 1, height = 190 }) {
+    container.replaceChildren();
+    const total = items.reduce((s, i) => s + i.value, 0);
+    if (!total) { container.append(el('div', { class: 'empty', text: 'Nothing in this period yet.' })); return; }
+    const W = Math.max(280, container.clientWidth), H = height;
+    const padL = 30, padR = 6, padT = 14, padB = 24;
+    const max = niceMax(Math.max(...items.map((i) => i.value)));
+    const ticks = max <= 4 ? Array.from({ length: max + 1 }, (_, i) => i) : [0, max / 2, max];
+    const svg = svgEl('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${seriesName} column chart` });
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const y = (v) => padT + plotH - (v / max) * plotH;
+    for (const t of ticks) {
+      svg.append(svgEl('line', { class: t === 0 ? 'baseline' : 'gridline', x1: padL, x2: W - padR, y1: Math.round(y(t)) + 0.5, y2: Math.round(y(t)) + 0.5 }));
+      const lab = svgEl('text', { x: padL - 8, y: y(t) + 4, 'text-anchor': 'end' }); lab.textContent = fmt(t); svg.append(lab);
+    }
+    const band = plotW / items.length;
+    const bw = Math.max(2, Math.min(24, band - 2));
+    items.forEach((it, i) => {
+      const cx = padL + band * i + band / 2;
+      if (i % labelEvery === 0) {
+        const lab = svgEl('text', { x: cx, y: H - 6, 'text-anchor': 'middle' }); lab.textContent = it.label; svg.append(lab);
+      }
+      const hit = svgEl('rect', { class: 'hit', x: padL + band * i, y: padT, width: band, height: plotH, tabindex: 0, 'aria-label': `${it.full ?? it.label}: ${it.value}` });
+      const on = (e) => showTip(e, fmt(it.value), `${it.full ?? it.label} · ${seriesName}`);
+      hit.addEventListener('pointermove', on); hit.addEventListener('focus', on);
+      hit.addEventListener('pointerleave', hideTip); hit.addEventListener('blur', hideTip);
+      svg.append(hit);
+      if (it.value > 0) {
+        const top = y(it.value), base = y(0), r = Math.min(4, bw / 2, base - top);
+        const x0 = cx - bw / 2, x1 = cx + bw / 2;
+        svg.append(svgEl('path', {
+          class: 'bar',
+          d: `M${x0},${base} L${x0},${top + r} Q${x0},${top} ${x0 + r},${top} L${x1 - r},${top} Q${x1},${top} ${x1},${top + r} L${x1},${base} Z`,
+        }));
+      } else svg.append(svgEl('g'));
+    });
+    container.append(svg, dataTable([seriesName.replace(/^./, (c) => c.toUpperCase()), 'Count'], items.filter((i) => i.value).map((i) => [i.full ?? i.label, i.value])));
+  }
+
+  // ── Tall segmented bar (one whole, two parts) ─────────────────────────────
+  function segbar(title, parts) {
+    const total = parts.reduce((s, p) => s + p.value, 0);
+    const box = el('div');
+    box.append(el('div', { class: 'tile', style: 'border:0;padding:0' }, el('div', { class: 'label', style: 'color:var(--text-secondary)', text: title })));
+    if (!total) { box.append(el('div', { class: 'empty', text: 'No data in this period.' })); return box; }
+    const bar = el('div', { class: 'segbar', role: 'img', 'aria-label': parts.map((p) => `${p.name}: ${p.value} (${pct(p.value, total)})`).join(', ') });
+    for (const p of parts) {
+      if (!p.value) continue;
+      const share = p.value / total;
+      const seg = el('div', { style: `flex:${p.value} 1 0;background:${p.color}`, tabindex: 0, 'aria-label': `${p.name}: ${p.value}` });
+      if (share >= 0.18) seg.textContent = pct(p.value, total);
+      const on = (e) => showTip(e, `${p.value} · ${pct(p.value, total)}`, p.name);
+      seg.addEventListener('pointermove', on); seg.addEventListener('focus', on);
+      seg.addEventListener('pointerleave', hideTip); seg.addEventListener('blur', hideTip);
+      bar.append(seg);
+    }
+    const legend = el('div', { class: 'legend' });
+    for (const p of parts) legend.append(el('span', {}, el('i', { style: `background:${p.color}` }), document.createTextNode(p.name), el('b', { text: fmt(p.value) })));
+    box.append(bar, legend);
+    return box;
+  }
+
+  // ── Horizontal bar list ──────────────────────────────────────────────────
+  function hbars(container, rows, emptyText) {
+    container.replaceChildren();
+    if (!rows.length) { container.append(el('div', { class: 'empty', text: emptyText })); return; }
+    const max = Math.max(...rows.map((r) => r.value));
+    const list = el('div', { class: 'hbars' });
+    for (const r of rows) {
+      list.append(el('div', { class: 'hrow' },
+        el('span', { class: 'name', text: r.name, title: r.name }),
+        el('div', { class: 'track' }, el('div', { class: 'fill', style: `width:${(r.value / max) * 100}%` })),
+        el('span', { class: 'num', text: fmt(r.value) })));
+    }
+    container.append(list);
+  }
+
+  function dataTable(head, rows) {
+    if (!rows.length) return null;
+    const t = el('table');
+    t.append(el('thead', {}, el('tr', {}, ...head.map((h, i) => el('th', { class: i ? 'num' : '', text: h })))));
+    const tb = el('tbody');
+    for (const r of rows) tb.append(el('tr', {}, ...r.map((c, i) => el('td', { class: i ? 'num' : '', text: String(c) }))));
+    t.append(tb);
+    return el('details', { class: 'data' }, el('summary', { text: 'Show as table' }), t);
+  }
+
+  // ── Render ───────────────────────────────────────────────────────────────
+  let state = { range: localStorage.getItem('zz-range') || '7d', data: null };
+
+  function tile(label, value, hint) {
+    return el('div', { class: 'tile' },
+      el('div', { class: 'label', style: 'color:var(--text-secondary)', text: label }),
+      el('div', { class: 'value', text: value }),
+      hint ? el('div', { class: 'hint', text: hint }) : null);
+  }
+
+  function render() {
+    const d = state.data; if (!d) return;
+    const Q = d.questions, V = d.visits, F = d.firstVisits;
+    const sessions = new Set(Q.map((q) => q.session_token)).size;
+    const safety = Q.filter((q) => q.was_redirected);
+    const up = Q.filter((q) => q.feedback_rating === 'up').length;
+    const down = Q.filter((q) => q.feedback_rating === 'down').length;
+    const times = Q.map((q) => q.time_spent_seconds).filter((t) => t != null && t >= 0 && t < 3600).sort((a, b) => a - b);
+    const median = times.length ? times[Math.floor(times.length / 2)] : null;
+    const returning = V.filter((v) => v.is_repeat).length;
+
+    $('kQuestions').textContent = fmt(Q.length);
+    $('tiles').replaceChildren(
+      tile('New visitors', fmt(F.length), 'First visit from a browser'),
+      tile('Visits', fmt(V.length), V.length ? `${pct(returning, V.length)} returning` : 'No visits'),
+      tile('Questions per visit', sessions ? (Q.length / sessions).toFixed(1) : '–', `${sessions} asking session${sessions === 1 ? '' : 's'}`),
+      tile('Time on an answer', median == null ? '–' : `${median}s`, 'Median, before "Ask another"'),
+      tile('Thumbs up', up + down ? pct(up, up + down) : '–', `${up + down} rated of ${Q.length}`),
+      tile('Safety replies', fmt(safety.length), Q.length ? `${pct(safety.length, Q.length)} of questions` : ''),
+    );
+
+    // Trend
+    const trend = $('trend');
+    if (d.range === '24h') {
+      $('trendTitle').textContent = 'Questions per hour';
+      $('trendSub').textContent = 'Last 24 hours, IST';
+      const now = Date.now(), items = [];
+      for (let i = 23; i >= 0; i--) {
+        const start = now - (i + 1) * 3600e3, end = now - i * 3600e3;
+        const h = hourOf(end);
+        items.push({ label: hourName(h).replace(' ', ''), full: `${hourName(hourOf(start))}–${hourName(h)}`, value: Q.filter((q) => { const t = new Date(q.timestamp).getTime(); return t > start && t <= end; }).length });
+      }
+      columns(trend, items, { seriesName: 'questions', labelEvery: 4 });
+    } else {
+      const counts = new Map();
+      for (const q of Q) counts.set(dayKey(q.timestamp), (counts.get(dayKey(q.timestamp)) || 0) + 1);
+      const spanDays = { '7d': 7, '30d': 30, '90d': 90 }[d.range];
+      const today = dayKey(Date.now());
+      let first = spanDays ? dayKey(Date.now() - (spanDays - 1) * 864e5) : ([...counts.keys()].sort()[0] || today);
+      const days = [];
+      for (let t = Date.parse(first + 'T00:00:00Z'); ; t += 864e5) { const k = new Date(t).toISOString().slice(0, 10); days.push(k); if (k >= today) break; }
+      const weekly = days.length > 120;
+      let items;
+      if (weekly) {
+        items = [];
+        for (let i = 0; i < days.length; i += 7) {
+          const wk = days.slice(i, i + 7);
+          items.push({ label: dayLabel(wk[0]), full: `Week of ${dayLabel(wk[0])}`, value: wk.reduce((s, k) => s + (counts.get(k) || 0), 0) });
+        }
+      } else items = days.map((k) => ({ label: dayLabel(k), full: dayLabel(k), value: counts.get(k) || 0 }));
+      $('trendTitle').textContent = weekly ? 'Questions per week' : 'Questions per day';
+      $('trendSub').textContent = `${dayLabel(days[0])} – ${dayLabel(days[days.length - 1])}, IST`;
+      columns(trend, items, { seriesName: 'questions', labelEvery: Math.max(1, Math.ceil(items.length / 8)) });
+    }
+
+    // Visits splits
+    const mob = V.filter((v) => v.device_type === 'mobile').length;
+    $('visitSplits').replaceChildren(
+      segbar('New or returning', [
+        { name: 'New', value: V.length - returning, color: 'var(--series-1)' },
+        { name: 'Returning', value: returning, color: 'var(--series-2)' },
+      ]),
+      segbar('Device', [
+        { name: 'Computer', value: V.length - mob, color: 'var(--series-1)' },
+        { name: 'Phone', value: mob, color: 'var(--series-2)' },
+      ]),
+    );
+
+    // Hours & ages
+    const hours = Array.from({ length: 24 }, (_, h) => ({ label: h % 12 === 0 ? (h ? '12pm' : '12am') : String(h % 12), full: `${hourName(h)}–${hourName((h + 1) % 24)}`, value: 0 }));
+    for (const q of Q) hours[hourOf(q.timestamp)].value++;
+    columns($('hours'), hours, { seriesName: 'questions', labelEvery: 3 });
+    const ages = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 6), full: `Age ${i + 6}`, value: 0 }));
+    for (const q of Q) if (q.user_age >= 6 && q.user_age <= 15) ages[q.user_age - 6].value++;
+    columns($('ages'), ages, { seriesName: 'questions' });
+
+    // Feedback
+    const fb = $('feedback'); fb.replaceChildren();
+    fb.append(segbar(`${up + down} answers rated`, [
+      { name: 'Thumbs up', value: up, color: 'var(--series-1)' },
+      { name: 'Thumbs down', value: down, color: 'var(--series-2)' },
+    ]));
+    const reasons = new Map();
+    for (const q of Q) for (const t of q.feedback_tags || []) reasons.set(t, (reasons.get(t) || 0) + 1);
+    const rbox = el('div');
+    fb.append(el('div', { class: 'sub', style: 'margin:14px 0 8px', text: 'Thumbs-down reasons' }), rbox);
+    hbars(rbox, [...reasons].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value), 'No reasons given yet.');
+
+    // Words
+    const words = new Map();
+    for (const q of Q) for (const w of q.word_clicks || []) { const k = String(w).toLowerCase(); words.set(k, (words.get(k) || 0) + 1); }
+    hbars($('words'), [...words].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 10), 'No words tapped yet.');
+
+    // Safety
+    const sf = $('safety'); sf.replaceChildren();
+    if (!safety.length) sf.append(el('div', { class: 'empty', text: 'No safety replies in this period.' }));
+    else {
+      const t = el('table'); const tb = el('tbody');
+      t.append(el('thead', {}, el('tr', {}, el('th', { text: 'When' }), el('th', { class: 'num', text: 'Age' }), el('th', { text: 'Question' }))));
+      for (const q of safety.slice(0, 12)) tb.append(el('tr', {}, el('td', { text: timeLabel(q.timestamp), style: 'white-space:nowrap' }), el('td', { class: 'num', text: q.user_age }), el('td', { class: 'qtext', text: q.child_question })));
+      t.append(tb); sf.append(t);
+    }
+
+    // Recent
+    const rc = $('recent'); rc.replaceChildren();
+    if (!Q.length) rc.append(el('div', { class: 'empty', text: 'No questions in this period yet.' }));
+    else {
+      const t = el('table');
+      t.append(el('thead', {}, el('tr', {}, ...['When', 'Age', 'Device', 'Question', 'Reply', 'Feedback', 'Time on answer'].map((h, i) => el('th', { class: i === 1 || i === 6 ? 'num' : '', text: h })))));
+      const tb = el('tbody');
+      for (const q of Q.slice(0, 200)) {
+        const reply = q.was_redirected
+          ? el('span', { class: 'tag' }, el('span', { class: 'dot', style: 'background:var(--critical)' }), document.createTextNode('Safety reply'))
+          : el('span', { class: 'tag' }, el('span', { class: 'dot', style: 'background:var(--good)' }), document.createTextNode('Answered'));
+        const fbk = q.feedback_rating === 'up' ? '👍' : q.feedback_rating === 'down' ? `👎 ${(q.feedback_tags || []).join(', ')}` : '–';
+        const row = el('tr', { class: 'q', tabindex: 0 },
+          el('td', { text: timeLabel(q.timestamp), style: 'white-space:nowrap' }),
+          el('td', { class: 'num', text: q.user_age }),
+          el('td', { text: q.device_type === 'mobile' ? 'Phone' : 'Computer' }),
+          el('td', { class: 'qtext', text: q.child_question }),
+          el('td', {}, reply),
+          el('td', { text: fbk }),
+          el('td', { class: 'num', text: q.time_spent_seconds == null ? '–' : `${q.time_spent_seconds}s` }));
+        const ans = el('tr', { class: 'answer', hidden: '' }, el('td', { colspan: 7, class: 'qtext', text: (q.zuzu_response || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') }));
+        const toggle = () => { ans.hidden = !ans.hidden; };
+        row.addEventListener('click', toggle);
+        row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+        tb.append(row, ans);
+      }
+      t.append(tb); rc.append(t);
+    }
+
+    // Parents
+    const pf = $('parents'); pf.replaceChildren();
+    if (!d.feedback.length) pf.append(el('div', { class: 'empty', text: 'No parent feedback in this period.' }));
+    else {
+      const avg = d.feedback.reduce((s, f) => s + f.rating, 0) / d.feedback.length;
+      pf.append(el('div', { class: 'tile', style: 'border:0;padding:0 0 10px' }, el('div', { class: 'value', text: `${avg.toFixed(1)} / 5` }), el('div', { class: 'hint', text: `Average of ${d.feedback.length} rating${d.feedback.length === 1 ? '' : 's'}` })));
+      const t = el('table'); const tb = el('tbody');
+      t.append(el('thead', {}, el('tr', {}, el('th', { text: 'When' }), el('th', { class: 'num', text: 'Rating' }), el('th', { text: 'Suggestion' }))));
+      for (const f of d.feedback) tb.append(el('tr', {}, el('td', { text: timeLabel(f.created_at), style: 'white-space:nowrap' }), el('td', { class: 'num', text: `${f.rating} / 5` }), el('td', { text: f.suggestions || '–' })));
+      t.append(tb); pf.append(t);
+    }
+
+    $('updated').textContent = `Read-only · this computer only · updated ${timeLabel(d.generatedAt)}`;
+  }
+
+  async function load() {
+    document.body.classList.add('loading');
+    for (const b of document.querySelectorAll('#ranges button')) b.setAttribute('aria-pressed', String(b.dataset.range === state.range));
+    try {
+      const res = await fetch(`/api/data?range=${encodeURIComponent(state.range)}`);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || res.statusText);
+      state.data = json; $('err').replaceChildren(); render();
+    } catch (e) {
+      $('err').replaceChildren(el('div', { class: 'error', text: `Couldn't load data: ${e.message}` }));
+    } finally { document.body.classList.remove('loading'); }
+  }
+
+  // ── Controls ─────────────────────────────────────────────────────────────
+  $('ranges').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.range = b.dataset.range; localStorage.setItem('zz-range', state.range); load();
+  });
+  $('refresh').addEventListener('click', load);
+  $('hideText').addEventListener('click', (e) => {
+    const on = document.body.classList.toggle('hide-text');
+    e.currentTarget.setAttribute('aria-pressed', String(on));
+    e.currentTarget.textContent = on ? 'Show questions' : 'Hide questions';
+  });
+  function applyTheme(t) {
+    if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+    for (const b of document.querySelectorAll('[data-theme-choice]')) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === t));
+    localStorage.setItem('zz-theme', t);
+  }
+  document.querySelectorAll('[data-theme-choice]').forEach((b) => b.addEventListener('click', () => applyTheme(b.dataset.themeChoice)));
+  applyTheme(localStorage.getItem('zz-theme') || 'auto');
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+  load();
+  setInterval(load, 60_000);
+})();
+</script>
+</body>
+</html>
