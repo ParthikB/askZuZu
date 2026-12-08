@@ -1,0 +1,63 @@
+# askZuZu
+
+A kid-friendly Q&A web app for children aged 6–15. ZuZu, a friendly robot,
+gives age-appropriate answers. Live at https://askzuzu.vercel.app.
+Repo: github.com/ParthikB/askZuZu (public). **Pushing to `main` deploys to
+production on Vercel**, so ask before every push.
+
+Related docs:
+- `docs/decisions.md`: why things are the way they are. Read it before
+  proposing changes; add an entry when a decision is made.
+- `SAFETY_TESTING.md`: the safety test plan, its checklist and results.
+- `README.md` is out of date (it still says Claude/Anthropic; the app uses Gemini).
+
+## Stack
+- Next.js 14.2 (App Router), React 18, TypeScript strict, Tailwind CSS
+- Google Gemini via `@google/generative-ai`, model `gemini-3.6-flash`
+  (`ANSWER_MODEL` in `lib/answer.ts`). gemini-2.5-flash is discontinued: never
+  suggest or compare against it.
+- Neon Postgres (`@neondatabase/serverless`) for usage logs and feedback;
+  tables in `schema.sql`
+- Vercel hosting + Vercel Analytics
+
+## Run
+Node 20 via fnm: `source ~/.zshrc && fnm use 20` first.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | App at http://localhost:3000 |
+| `npm run build` | Production build; also the typecheck to run before committing |
+| `npm run safety:run -- --label <name> ...` | Safety test suite (calls Gemini, costs money; ask first) |
+| `npm run analytics` | Read-only analytics dashboard at http://127.0.0.1:4321 |
+
+`.env.local` needs `GEMINI_API_KEY` and `DATABASE_URL` (see `.env.local.example`).
+Optional: `ANALYTICS_DATABASE_URL` (read-only role). Never print or commit their values.
+
+## How a question becomes an answer
+1. `components/AgePicker.tsx` (age) → `components/AskScreen.tsx` (question)
+2. `POST /api/ask` (`app/api/ask/route.ts`): rate limit 10/min/IP (in memory),
+   input validation, then `answerQuestion()`, then logging via `lib/db.ts`.
+3. `lib/answer.ts` is the shared pipeline (the route and the safety runner both use it; no logging inside):
+   - **Keyword net**: `lib/safety-keywords.ts`, whole-word matches → prepared reply, no model call
+   - **Model**: one Gemini call returns JSON `{category, answer}`. The prompt is in `lib/system-prompt.ts`
+     (age tiers 6–8, 9–11, 12–15).
+     Categories `self_harm, unsafe, emergency, worried_about_someone, refuse` →
+     hand-written reply from `lib/safe-replies.ts`; `sensitive, none` → model's answer.
+   - **Answer check**: Gemini safety filters at BLOCK_MEDIUM_AND_ABOVE; blocked → `SAFE_FALLBACK`.
+4. `components/AnnotatedAnswer.tsx` renders `[word](definition)` as tappable vocabulary badges.
+
+Other features: Mystery Question (`lib/mystery-questions.ts`), thumbs up/down with
+reasons, parent feedback modal, `/privacy` page, logging endpoints under `app/api/log/*`.
+Owner marker: `/?me=on` marks a browser so its visits are left out of analytics (`/?me=off` undoes it).
+
+## Rules
+- **Safety changes are high-stakes.** Any change to `lib/system-prompt.ts`,
+  `lib/safe-replies.ts`, `lib/safety-keywords.ts` or `lib/answer.ts` needs the
+  owner's approval of the diff and a retest with the safety suite before going live.
+- Prepared replies: plain sentences, no markdown, no `[word](definition)`,
+  no phone numbers or helplines (owner's decision); always point to a trusted adult.
+- **Children's data.** The database holds questions children typed. Never send
+  it to outside services, keep the analytics server on 127.0.0.1, and never write to
+  production from scripts or tests (the safety runner unsets `DATABASE_URL`).
+- Gemini calls cost money (paid key). Ask before large runs and say the estimated cost.
+- Commit messages: short imperative subject (see `git log`). Push only when asked.
