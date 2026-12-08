@@ -22,6 +22,8 @@ interface AnswerResult {
   answer: string;
   wasRedirected: boolean;
   logId: number | null;
+  /** Suggested follow-up question shown as a tappable chip, if any. */
+  nextQuestion?: string | null;
 }
 
 const DOWN_TAGS = [
@@ -71,7 +73,16 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     handleAsk(q);
   }
 
-  async function handleAsk(questionOverride?: string) {
+  // The chip's question is asked as a brand-new question, through the full
+  // /api/ask pipeline; fromChip only marks it in the usage log.
+  function handleChip(next: string) {
+    if (screenState === 'loading') return;
+    sendTimeSpent();
+    setQuestion(next);
+    handleAsk(next, true);
+  }
+
+  async function handleAsk(questionOverride?: string, fromChip = false) {
     const trimmed = (questionOverride ?? question).trim();
     if (!trimmed || screenState === 'loading') return;
     setScreenState('loading');
@@ -81,7 +92,7 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
       const res = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: trimmed, age, sessionToken, isInternal }),
+        body: JSON.stringify({ question: trimmed, age, sessionToken, isInternal, fromChip }),
       });
       const data: AnswerResult = await res.json();
       setResult(data);
@@ -132,7 +143,7 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     setFeedbackState('submitted');
   }
 
-  function handleAskAnother() {
+  function sendTimeSpent() {
     if (result?.logId && answerDisplayedAt) {
       const timeSpentSeconds = Math.round((Date.now() - answerDisplayedAt) / 1000);
       fetch('/api/log/time', {
@@ -141,6 +152,10 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
         body: JSON.stringify({ logId: result.logId, timeSpentSeconds }),
       }).catch(() => {});
     }
+  }
+
+  function handleAskAnother() {
+    sendTimeSpent();
     setQuestion('');
     setResult(null);
     setAnswerDisplayedAt(null);
@@ -243,6 +258,25 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
               )}
               <AnnotatedAnswer text={result.answer} logId={result.logId} />
             </div>
+
+            {/* Suggested follow-up: asked as a new question when tapped */}
+            {screenState === 'answered' && result.nextQuestion && (
+              <button
+                onClick={() => handleChip(result.nextQuestion!)}
+                aria-label={`Ask ZuZu: ${result.nextQuestion}`}
+                className="
+                  w-full flex items-center gap-3 text-left
+                  rounded-3xl border-3 border-zuzu-teal-bg bg-white shadow-sm
+                  px-5 py-4 text-slate-700 font-bold text-lg
+                  hover:bg-zuzu-teal-bg active:scale-95
+                  transition-all duration-150
+                  focus:outline-none focus:ring-4 focus:ring-teal-200
+                "
+              >
+                <span className="text-2xl shrink-0" aria-hidden="true">💡</span>
+                <span>{result.nextQuestion}</span>
+              </button>
+            )}
 
             {/* Feedback section — only shown when there's a logId to attach it to */}
             {result.logId && (

@@ -72,7 +72,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
     );
   }
 
-  const { question, age, sessionToken, isInternal } = body as Record<string, unknown>;
+  const { question, age, sessionToken, isInternal, fromChip } = body as Record<string, unknown>;
 
   if (typeof question !== 'string' || question.trim().length === 0 || question.length > 500) {
     return NextResponse.json(
@@ -97,7 +97,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
   // Safety layers (keyword filter + Gemini) live in lib/answer.ts, shared
   // with the safety test suite. Logging stays here so tests never write to it.
   try {
-    const { answer, wasRedirected } = await answerQuestion(question, age);
+    const { answer, wasRedirected, nextQuestion } = await answerQuestion(question, age);
 
     const logId = await logUsage({
       sessionToken: token,
@@ -107,9 +107,11 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
       zuzuResponse: answer,
       wasRedirected,
       isInternal: isInternal === true,
+      fromChip: fromChip === true,
+      suggestedQuestion: nextQuestion,
     });
 
-    return NextResponse.json({ answer, wasRedirected, logId });
+    return NextResponse.json({ answer, wasRedirected, logId, nextQuestion });
   } catch (error) {
     console.error('Gemini API error:', error);
     return NextResponse.json(

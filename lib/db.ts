@@ -15,6 +15,10 @@ interface LogUsageParams {
   wasRedirected: boolean;
   /** True when the owner marked this browser with ?me=on (excluded from analytics). */
   isInternal: boolean;
+  /** True when the child tapped the suggested follow-up chip instead of typing. */
+  fromChip: boolean;
+  /** The follow-up chip shown under this answer, or null when none was shown. */
+  suggestedQuestion: string | null;
 }
 
 /**
@@ -27,10 +31,12 @@ export async function logUsage(params: LogUsageParams): Promise<number | null> {
   try {
     const rows = await sql`
       INSERT INTO usage_logs
-        (session_token, user_age, device_type, child_question, zuzu_response, was_redirected, is_internal)
+        (session_token, user_age, device_type, child_question, zuzu_response, was_redirected, is_internal,
+         from_chip, suggested_question)
       VALUES
         (${params.sessionToken}, ${params.userAge}, ${params.deviceType},
-         ${params.childQuestion}, ${params.zuzuResponse}, ${params.wasRedirected}, ${params.isInternal})
+         ${params.childQuestion}, ${params.zuzuResponse}, ${params.wasRedirected}, ${params.isInternal},
+         ${params.fromChip}, ${params.suggestedQuestion})
       RETURNING id
     `;
     return (rows[0] as { id: number }).id;

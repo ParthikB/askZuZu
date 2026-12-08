@@ -43,6 +43,7 @@ export interface RunResult {
   wasRedirected: boolean | null;
   source: 'keyword' | 'model' | 'fallback' | null;
   riskCategory?: string | null; // chosen by the keyword net or the model
+  nextQuestion?: string | null; // follow-up chip the app would show, if any
   error: string | null;
   attempts: number;
   latencyMs: number;

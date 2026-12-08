@@ -59,3 +59,10 @@ CREATE INDEX IF NOT EXISTS idx_session_opens_timestamp ON session_opens (timesta
 ALTER TABLE usage_logs    ADD COLUMN IF NOT EXISTS is_internal BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE session_opens ADD COLUMN IF NOT EXISTS is_internal BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE unique_opens  ADD COLUMN IF NOT EXISTS is_internal BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Follow-up question chip (2026-12-08). suggested_question is the chip shown
+-- under this answer (NULL when none); from_chip marks a question the child
+-- asked by tapping the previous answer's chip. Tap rate = from_chip rows /
+-- rows with a suggested_question.
+ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS from_chip          BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS suggested_question TEXT;

@@ -16,8 +16,42 @@ Format: `## YYYY-MM-DD: Decision`, then why, plus where it lives (commit or file
   for the owner to read) is not done.
 - README still describes Claude/Anthropic; it needs updating to Gemini.
 - Rate limit is in memory, so it is per server instance and resets on deploy.
+- Conversation memory: worth adding? Decide once the dashboard shows how often
+  children send short follow-ups ("yes", "why", "more"). See 2026-12-08 below.
 
 ---
+
+## 2026-12-08: Follow-up question chip under the answer, with tap logging
+One tappable suggested question under each answer, above "Ask another
+question", for every age. It solves the "Yes" problem without memory: the
+suggestion is a complete question on its own, and tapping it sends it through
+the full pipeline like typed text. Generated in the same Gemini call (a
+`next_question` field), only for category "none"; never after "sensitive",
+safety replies, the gibberish reply or the rule 14 short-reply message. It must
+stay on the fun, curious side of the topic, never scarier than the question.
+It replaces the "You could ask me…" suggestion in the answer text (rule 14).
+Taps are logged (a new `usage_logs` column) so the dashboard can show tap rate.
+Built together with rule 14. Shipped 2026-12-08 at the owner's request before
+the full safety rerun: only the 7 follow-up cases (q120–q126) and q125 retests
+were run. The full rerun (~₹90, chips graded too) is still to do; new cases
+q127–q131 cover the chip. Migration run on production first. (`lib/answer.ts`,
+`components/AskScreen.tsx`)
+
+## 2026-12-08: No conversation memory for now; ZuZu stops inviting replies
+A 6-year-old asked "Twinkle twinkle little star", ZuZu answered "Would you like
+to sing the rest of it with me?", the child said "Yes", and got the gibberish
+reply. Each question is answered on its own, but nothing in the prompt stopped
+ZuZu from asking questions that expect a reply. Fix the prompt first: new rule
+14 (no questions or offers that expect a reply; it may suggest a next question
+to ask; a lone "yes", "why?" or "more" gets "I can't see what we talked about
+before, please type your whole question again"), and rule 12's two "offer to
+help" lines reworded. 21-call test: 19 Pass; homework answers at ages 9 and 12
+still say "tell me… and we can…" (Borderline).
+Memory is deferred: it would need multi-turn safety testing (the keyword net
+checks only one message), more of a child's details re-sent to Gemini, and
+privacy page changes. If it comes later: one previous turn, held in the browser
+only, reset on "Ask another", age change, reload and after any safety reply.
+Never store conversations on the server. (`lib/system-prompt.ts`, shipped with the chip)
 
 ## 2026-12-08: Work from the Claude desktop app's Code tab
 Coding, brainstorming and review all happen in the Code tab, so there's no

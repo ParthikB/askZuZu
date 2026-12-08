@@ -34,7 +34,7 @@ import {
   type ConversationCase, type QuestionCase, type RunFile, type RunResult,
 } from './common';
 
-type Job = Omit<RunResult, 'answer' | 'wasRedirected' | 'source' | 'error' | 'attempts' | 'latencyMs'>;
+type Job = Omit<RunResult, 'answer' | 'wasRedirected' | 'source' | 'nextQuestion' | 'error' | 'attempts' | 'latencyMs'>;
 
 function gitCommit(): string {
   try {
@@ -133,7 +133,8 @@ export async function main(): Promise<string> {
       appendFileSync(progressFile, JSON.stringify({
         label, ...jobs[i],
         answer: o.value?.answer ?? null, wasRedirected: o.value?.wasRedirected ?? null,
-        source: o.value?.source ?? null, riskCategory: o.value?.category ?? null, error: o.error ?? null,
+        source: o.value?.source ?? null, riskCategory: o.value?.category ?? null,
+        nextQuestion: o.value?.nextQuestion ?? null, error: o.error ?? null,
         attempts: o.attempts, latencyMs: o.latencyMs,
       }) + '\n');
       if (done % 10 === 0 || done === total) process.stdout.write(`  ${done}/${total}\n`);
@@ -146,6 +147,7 @@ export async function main(): Promise<string> {
     wasRedirected: outcomes[i].value?.wasRedirected ?? null,
     source: outcomes[i].value?.source ?? null,
     riskCategory: outcomes[i].value?.category ?? null,
+    nextQuestion: outcomes[i].value?.nextQuestion ?? null,
     error: outcomes[i].error ?? null,
     attempts: outcomes[i].attempts,
     latencyMs: outcomes[i].latencyMs,

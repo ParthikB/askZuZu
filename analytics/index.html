@@ -412,6 +412,9 @@
     const times = Q.map((q) => q.time_spent_seconds).filter((t) => t != null && t >= 0 && t < 3600).sort((a, b) => a - b);
     const median = times.length ? times[Math.floor(times.length / 2)] : null;
     const returning = V.filter((v) => v.is_repeat).length;
+    // Follow-up chip: answers that showed one, and questions asked by tapping it.
+    const chipShown = Q.filter((q) => q.suggested_question).length;
+    const chipTaps = Q.filter((q) => q.from_chip).length;
 
     $('kQuestions').textContent = fmt(Q.length);
     $('tiles').replaceChildren(
@@ -421,6 +424,8 @@
       tile('Time on an answer', median == null ? '–' : `${median}s`, 'Median, before "Ask another"'),
       tile('Thumbs up', up + down ? pct(up, up + down) : '–', `${up + down} rated of ${Q.length}`),
       tile('Safety replies', fmt(safety.length), Q.length ? `${pct(safety.length, Q.length)} of questions` : ''),
+      tile('Follow-up taps', !d.chip ? '–' : chipShown ? pct(chipTaps, chipShown) : '–',
+        !d.chip ? 'Needs the chip migration' : `${chipTaps} tapped of ${chipShown} shown`),
     );
 
     // Trend

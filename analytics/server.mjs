@@ -59,16 +59,31 @@ async function markerExists() {
   return hasMarker;
 }
 
+// The follow-up chip columns (from_chip, suggested_question) arrive with a
+// migration; until then the dashboard shows no tap rate.
+let hasChip = null;
+async function chipColumnsExist() {
+  if (hasChip === null) {
+    const rows = await sql`SELECT count(*)::int AS n FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'usage_logs'
+        AND column_name IN ('from_chip', 'suggested_question')`;
+    hasChip = rows[0].n === 2;
+  }
+  return hasChip;
+}
+
 async function load(range, includeMine) {
   const since = RANGES[range] ?? RANGES['30d'];
   const marker = await markerExists();
   const notMine = marker && !includeMine ? 'AND NOT is_internal' : '';
+  const chip = await chipColumnsExist();
+  const chipCols = chip ? ', from_chip, suggested_question' : '';
   // One READ ONLY transaction: nothing here can write, whatever the role allows.
   const [questions, visits, firstVisits, feedback] = await sql.transaction(
     [
       sql.query(
         `SELECT id, session_token, user_age, device_type, timestamp, child_question, zuzu_response,
-                was_redirected, time_spent_seconds, feedback_rating, feedback_tags, word_clicks
+                was_redirected, time_spent_seconds, feedback_rating, feedback_tags, word_clicks${chipCols}
            FROM usage_logs WHERE timestamp > now() - $1::interval ${notMine}
           ORDER BY timestamp DESC LIMIT ${MAX_ROWS}`,
         [since],
@@ -91,7 +106,7 @@ async function load(range, includeMine) {
     ],
     { readOnly: true },
   );
-  return { range, includeMine, marker, generatedAt: new Date().toISOString(), questions, visits, firstVisits, feedback };
+  return { range, includeMine, marker, chip, generatedAt: new Date().toISOString(), questions, visits, firstVisits, feedback };
 }
 
 const page = () => readFileSync(join(HERE, 'index.html'));
