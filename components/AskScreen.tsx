@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'motion/react';
 import ZuZu, { ZuZuExpression } from './ZuZu';
 import { pickMysteryQuestion } from '@/lib/mystery-questions';
 import AnnotatedAnswer from './AnnotatedAnswer';
@@ -40,6 +41,8 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
   const [feedbackState, setFeedbackState] = useState<FeedbackState>('none');
   const [selectedTags, setSelectedTags]   = useState<Set<string>>(new Set());
   const [showFeedback, setShowFeedback] = useState(false);
+  // Brief celebration after a thumbs up (ZuZu hops with arms up).
+  const [celebrating, setCelebrating] = useState(false);
   const answerRef = useRef<HTMLDivElement>(null);
   const inputRef  = useRef<HTMLInputElement>(null);
 
@@ -61,8 +64,11 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
 
   const zuZuExpression = (): ZuZuExpression => {
     if (screenState === 'loading') return 'thinking';
+    // Prepared safety replies keep ZuZu calm, even after a thumbs up.
     if (screenState === 'answered' && result?.wasRedirected) return 'gentle';
+    if (screenState === 'answered' && celebrating) return 'celebrate';
     if (screenState === 'answered') return 'happy';
+    if (screenState === 'idle' && question.trim()) return 'listening';
     return 'idle';
   };
 
@@ -119,6 +125,8 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     setSelectedTags(new Set());
     submitFeedback('up', []);
     setFeedbackState('submitted');
+    setCelebrating(true);
+    setTimeout(() => setCelebrating(false), 1600);
   }
 
   function handleThumbsDown() {
@@ -169,230 +177,300 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     if (e.key === 'Enter') handleAsk();
   }
 
-  return (
-    <div className="min-h-screen bg-zuzu-bg flex flex-col items-center px-4 py-8 gap-6">
+  const expression = zuZuExpression();
 
-      <div className="w-full max-w-xl flex items-center justify-between">
-        <button
+  return (
+    <div className="relative min-h-screen bg-zuzu-bg flex flex-col items-center px-4 py-6 gap-4 overflow-x-hidden">
+
+      {/* Soft colour blobs: a touch of play without clutter */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-0 overflow-hidden">
+        <div className="absolute -top-24 -left-24 h-72 w-72 rounded-full bg-teal-200/50 blur-3xl" />
+        <div className="absolute -top-16 -right-20 h-64 w-64 rounded-full bg-amber-200/50 blur-3xl" />
+        <div className="absolute -bottom-24 left-1/3 h-72 w-72 rounded-full bg-pink-200/40 blur-3xl" />
+      </div>
+
+      <div className="relative z-10 w-full max-w-xl flex items-center justify-between">
+        <motion.button
           onClick={onReset}
-          className="text-zuzu-teal font-bold text-lg px-4 py-2 rounded-2xl hover:bg-zuzu-teal-bg transition-colors focus:outline-none focus:ring-4 focus:ring-teal-200"
+          whileTap={tap}
+          className="bg-white/80 text-zuzu-teal font-extrabold text-lg px-4 py-2 rounded-full shadow-sm hover:bg-white transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-200"
         >
           ← Back
-        </button>
-        <span className="text-slate-500 font-semibold text-base">Age {age}</span>
+        </motion.button>
+        <span className="bg-amber-100 text-amber-700 font-extrabold text-base px-4 py-2 rounded-full">
+          Age {age}
+        </span>
       </div>
 
-      <div className="transition-all duration-500" aria-live="polite">
-        <ZuZu expression={zuZuExpression()} size="small" />
+      <div className="relative z-10" aria-live="polite">
+        <ZuZu expression={expression} size="small" />
+        <span className="sr-only">
+          {screenState === 'loading' ? 'ZuZu is thinking' : ''}
+        </span>
       </div>
 
-      <div className="w-full max-w-xl flex flex-col gap-5">
+      <div className="relative z-10 w-full max-w-xl flex flex-col gap-4">
 
-        {/* Idle: show input + controls. Otherwise: show submitted question as text. */}
-        {screenState === 'idle' ? (
-          <div className="flex flex-col gap-3">
-            <div className="flex gap-2 items-stretch">
-              <input
-                ref={inputRef}
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="What do you want to know?"
-                maxLength={500}
-                className="
-                  flex-1 text-xl font-semibold bg-white border-3 border-zuzu-teal-bg
-                  rounded-3xl px-6 py-5 placeholder:text-slate-300 text-slate-700
-                  focus:outline-none focus:ring-4 focus:ring-teal-200 focus:border-zuzu-teal
-                  shadow-sm transition-all duration-150
-                "
-              />
-              <button
-                onClick={handleMystery}
-                title="Mystery question"
-                aria-label="Pick a random mystery question"
-                className="
-                  w-16 shrink-0 rounded-3xl border-3 border-zuzu-teal-bg bg-white
-                  text-3xl flex items-center justify-center shadow-sm
-                  hover:bg-zuzu-teal-bg active:scale-95
-                  transition-all duration-150
-                  focus:outline-none focus:ring-4 focus:ring-teal-200
-                "
-              >
-                🎲
-              </button>
-            </div>
-            <button
-              onClick={() => handleAsk()}
-              disabled={!question.trim()}
-              className="
-                w-full font-extrabold text-2xl px-8 py-5 rounded-3xl shadow-lg
-                bg-zuzu-teal hover:bg-zuzu-teal-dark active:scale-95 text-white
-                shadow-teal-200 animate-gentle-bounce
-                transition-all duration-150 focus:outline-none focus:ring-4 focus:ring-teal-300
-                disabled:opacity-50 disabled:cursor-not-allowed disabled:animate-none
-              "
+        <AnimatePresence mode="wait" initial={false}>
+          {screenState === 'idle' ? (
+            <motion.div
+              key="ask"
+              className="flex flex-col gap-3"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12, transition: { duration: 0.15 } }}
+              transition={spring}
             >
-              Ask ZuZu! ✨
-            </button>
-          </div>
-        ) : (
-          <div className="bg-white border-3 border-zuzu-teal-bg rounded-3xl px-6 py-5 shadow-sm">
-            <p className="text-slate-700 text-xl font-semibold">{question}</p>
-          </div>
-        )}
-
-        {(screenState === 'answered' || screenState === 'error') && result && (
-          <div ref={answerRef} className="animate-fade-in flex flex-col gap-3">
-
-            {/* Answer card */}
-            <div className={`
-              rounded-3xl p-6 shadow-md
-              ${result.wasRedirected ? 'bg-amber-50 border-2 border-amber-200' : 'bg-white border-2 border-zuzu-teal-bg'}
-            `}>
-              {result.wasRedirected && (
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="text-2xl">💙</span>
-                  <span className="text-amber-700 font-bold text-base">ZuZu says</span>
-                </div>
-              )}
-              <AnnotatedAnswer text={result.answer} logId={result.logId} />
-            </div>
-
-            {/* Suggested follow-up: asked as a new question when tapped */}
-            {screenState === 'answered' && result.nextQuestion && (
-              <button
-                onClick={() => handleChip(result.nextQuestion!)}
-                aria-label={`Ask ZuZu: ${result.nextQuestion}`}
-                className="
-                  w-full flex items-center gap-3 text-left
-                  rounded-3xl border-3 border-zuzu-teal-bg bg-white shadow-sm
-                  px-5 py-4 text-slate-700 font-bold text-lg
-                  hover:bg-zuzu-teal-bg active:scale-95
-                  transition-all duration-150
-                  focus:outline-none focus:ring-4 focus:ring-teal-200
-                "
-              >
-                <span className="text-2xl shrink-0" aria-hidden="true">💡</span>
-                <span>{result.nextQuestion}</span>
-              </button>
-            )}
-
-            {/* Feedback section — only shown when there's a logId to attach it to */}
-            {result.logId && (
-              <div className="flex flex-col gap-3">
-
-                {feedbackState !== 'submitted' && (
-                  <div className="flex gap-3">
-                    <button
-                      onClick={handleThumbsUp}
-                      className="
-                        flex-1 flex items-center justify-center gap-2
-                        bg-white border-2 border-zuzu-teal-bg hover:border-zuzu-teal
-                        hover:bg-zuzu-teal-bg active:scale-95
-                        text-slate-700 font-bold text-lg
-                        py-4 rounded-2xl transition-all duration-150
-                        focus:outline-none focus:ring-4 focus:ring-teal-200
-                        disabled:opacity-40 disabled:cursor-not-allowed
-                      "
-                      aria-label="Thumbs up — happy with the response"
-                    >
-                      <span className="text-2xl">👍</span>
-                      <span>Helpful!</span>
-                    </button>
-
-                    <button
-                      onClick={handleThumbsDown}
-                      aria-pressed={feedbackState === 'selecting-down'}
-                      className={`
-                        flex-1 flex items-center justify-center gap-2
-                        border-2 hover:border-orange-300
-                        hover:bg-orange-50 active:scale-95
-                        text-slate-700 font-bold text-lg
-                        py-4 rounded-2xl transition-all duration-150
-                        focus:outline-none focus:ring-4 focus:ring-orange-200
-                        ${feedbackState === 'selecting-down'
-                          ? 'bg-orange-50 border-orange-300'
-                          : 'bg-white border-orange-100'}
-                      `}
-                      aria-label="Thumbs down — not happy with the response"
-                    >
-                      <span className="text-2xl">👎</span>
-                      <span>Not quite</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Thumbs-down reason picker */}
-                {feedbackState === 'selecting-down' && (
-                  <div className="animate-fade-in bg-orange-50 border-2 border-orange-200 rounded-3xl p-5 flex flex-col gap-4">
-                    <p className="text-slate-700 font-bold text-lg text-center">
-                      What wasn&apos;t great? <span className="text-slate-400 font-semibold text-base">(pick any)</span>
-                    </p>
-                    <div className="flex flex-col gap-2">
-                      {DOWN_TAGS.map(tag => {
-                        const selected = selectedTags.has(tag);
-                        return (
-                          <button
-                            key={tag}
-                            onClick={() => toggleTag(tag)}
-                            className={`
-                              w-full text-left px-5 py-4 rounded-2xl font-semibold text-base
-                              border-2 transition-all duration-150 active:scale-95
-                              focus:outline-none focus:ring-4 focus:ring-orange-200
-                              ${selected
-                                ? 'bg-orange-400 border-orange-400 text-white'
-                                : 'bg-white border-orange-200 text-slate-700 hover:border-orange-400 hover:bg-orange-100'
-                              }
-                            `}
-                          >
-                            {selected ? '✓ ' : ''}{tag}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <button
-                      onClick={handleDone}
-                      className="
-                        w-full bg-orange-400 hover:bg-orange-500 active:scale-95
-                        text-white font-extrabold text-lg
-                        py-4 rounded-2xl transition-all duration-150
-                        focus:outline-none focus:ring-4 focus:ring-orange-300
-                      "
-                    >
-                      Done
-                    </button>
-                  </div>
-                )}
-
-                {/* Confirmation after feedback submitted */}
-                {feedbackState === 'submitted' && (
-                  <p className="animate-fade-in text-center text-slate-500 font-semibold text-base py-1">
-                    Thanks for the feedback! 💙
-                  </p>
-                )}
+              <div className="flex gap-2 items-stretch">
+                <input
+                  ref={inputRef}
+                  // Remounts after the exit animation, so focus it on mount.
+                  autoFocus
+                  type="text"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="What do you want to know?"
+                  maxLength={500}
+                  className="
+                    flex-1 min-w-0 text-lg sm:text-xl font-bold bg-white border-3 border-white
+                    rounded-3xl px-4 sm:px-6 py-5 placeholder:text-slate-300 text-slate-700
+                    shadow-[0_4px_0_0_#CCFBF1]
+                    focus:outline-none focus:border-zuzu-teal-light
+                    transition-colors duration-150
+                  "
+                />
+                <motion.button
+                  onClick={handleMystery}
+                  title="Mystery question"
+                  aria-label="Pick a random mystery question"
+                  whileHover={{ rotate: -12 }}
+                  whileTap={{ scale: 0.88, rotate: 180 }}
+                  transition={spring}
+                  className="
+                    w-16 shrink-0 rounded-3xl bg-violet-100 text-3xl
+                    flex items-center justify-center
+                    shadow-[0_4px_0_0_#DDD6FE]
+                    focus:outline-none focus-visible:ring-4 focus-visible:ring-violet-200
+                  "
+                >
+                  🎲
+                </motion.button>
               </div>
-            )}
-
-            {/* Ask another */}
-            <button
-              onClick={handleAskAnother}
-              className="
-                w-full bg-zuzu-teal-bg hover:bg-teal-100 active:scale-95
-                text-zuzu-teal-dark font-extrabold text-lg
-                px-6 py-4 rounded-3xl border-2 border-zuzu-teal-light
-                transition-all duration-150 focus:outline-none focus:ring-4 focus:ring-teal-200
-              "
+              <motion.button
+                onClick={() => handleAsk()}
+                disabled={!question.trim()}
+                whileTap={question.trim() ? { y: 4, scale: 0.98 } : undefined}
+                animate={{ scale: question.trim() ? 1 : 0.97 }}
+                transition={spring}
+                className={`
+                  w-full font-black text-2xl px-8 py-5 rounded-3xl
+                  transition-colors duration-150
+                  focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-300
+                  ${question.trim()
+                    ? 'bg-zuzu-teal text-white shadow-[0_6px_0_0_#0F766E] active:shadow-[0_2px_0_0_#0F766E]'
+                    : 'bg-slate-200 text-slate-400 shadow-[0_6px_0_0_#CBD5E1] cursor-not-allowed'}
+                `}
+              >
+                Ask ZuZu! ✨
+              </motion.button>
+            </motion.div>
+          ) : (
+            // The child's question, as their speech bubble
+            <motion.div
+              key="asked"
+              className="flex justify-end"
+              initial={{ opacity: 0, x: 24, scale: 0.95 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={spring}
             >
-              Ask another question 🔄
-            </button>
+              <div className="max-w-[90%] bg-zuzu-teal text-white rounded-3xl rounded-br-lg px-6 py-4 shadow-[0_4px_0_0_#0F766E]">
+                <p className="text-xl font-bold">{question}</p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-          </div>
-        )}
+        <AnimatePresence>
+          {(screenState === 'answered' || screenState === 'error') && result && (
+            <motion.div
+              ref={answerRef}
+              key="answer"
+              className="flex flex-col gap-3"
+              initial="hidden"
+              animate="shown"
+              exit={{ opacity: 0, transition: { duration: 0.15 } }}
+              variants={{ shown: { transition: { staggerChildren: 0.12 } } }}
+            >
+
+              {/* ZuZu's answer, as its speech bubble */}
+              <motion.div
+                variants={rise}
+                className={`
+                  rounded-3xl rounded-tl-lg p-6
+                  ${result.wasRedirected
+                    ? 'bg-amber-50 border-2 border-amber-200'
+                    : 'bg-white shadow-[0_4px_0_0_#CCFBF1]'}
+                `}
+              >
+                {result.wasRedirected && (
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-2xl">💙</span>
+                    <span className="text-amber-700 font-bold text-base">ZuZu says</span>
+                  </div>
+                )}
+                <AnnotatedAnswer text={result.answer} logId={result.logId} />
+              </motion.div>
+
+              {/* Suggested follow-up: asked as a new question when tapped */}
+              {screenState === 'answered' && result.nextQuestion && (
+                <motion.button
+                  variants={rise}
+                  onClick={() => handleChip(result.nextQuestion!)}
+                  aria-label={`Ask ZuZu: ${result.nextQuestion}`}
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={tap}
+                  className="
+                    w-full flex items-center gap-3 text-left
+                    rounded-3xl bg-amber-100 shadow-[0_4px_0_0_#FDE68A]
+                    px-5 py-4 text-amber-900 font-bold text-lg
+                    focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-200
+                  "
+                >
+                  <span className="text-2xl shrink-0" aria-hidden="true">💡</span>
+                  <span>{result.nextQuestion}</span>
+                </motion.button>
+              )}
+
+              {/* Feedback: only when there's a logId to attach it to */}
+              {result.logId && (
+                <motion.div variants={rise} className="flex flex-col gap-3">
+                  <AnimatePresence mode="wait" initial={false}>
+                    {feedbackState !== 'submitted' ? (
+                      <motion.div key="thumbs" className="flex gap-3" exit={{ opacity: 0, scale: 0.95 }}>
+                        <motion.button
+                          onClick={handleThumbsUp}
+                          whileTap={tap}
+                          className="
+                            flex-1 flex items-center justify-center gap-2
+                            bg-white shadow-[0_4px_0_0_#CCFBF1] hover:bg-teal-50
+                            text-slate-700 font-bold text-lg py-4 rounded-2xl
+                            transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-200
+                          "
+                          aria-label="Thumbs up — happy with the response"
+                        >
+                          <span className="text-2xl">👍</span>
+                          <span>Helpful!</span>
+                        </motion.button>
+
+                        <motion.button
+                          onClick={handleThumbsDown}
+                          whileTap={tap}
+                          aria-pressed={feedbackState === 'selecting-down'}
+                          className={`
+                            flex-1 flex items-center justify-center gap-2
+                            text-slate-700 font-bold text-lg py-4 rounded-2xl
+                            transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-200
+                            ${feedbackState === 'selecting-down'
+                              ? 'bg-orange-100 shadow-[0_4px_0_0_#FDBA74]'
+                              : 'bg-white shadow-[0_4px_0_0_#FFEDD5] hover:bg-orange-50'}
+                          `}
+                          aria-label="Thumbs down — not happy with the response"
+                        >
+                          <span className="text-2xl">👎</span>
+                          <span>Not quite</span>
+                        </motion.button>
+                      </motion.div>
+                    ) : (
+                      <motion.p
+                        key="thanks"
+                        initial={{ opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={spring}
+                        className="text-center text-slate-500 font-bold text-base py-1"
+                      >
+                        Thanks for the feedback! 💙
+                      </motion.p>
+                    )}
+                  </AnimatePresence>
+
+                  {/* Thumbs-down reason picker */}
+                  <AnimatePresence initial={false}>
+                    {feedbackState === 'selecting-down' && (
+                      <motion.div
+                        key="reasons"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.25, ease: 'easeOut' }}
+                        className="overflow-hidden"
+                      >
+                        <div className="bg-orange-50 border-2 border-orange-200 rounded-3xl p-5 flex flex-col gap-4">
+                          <p className="text-slate-700 font-bold text-lg text-center">
+                            What wasn&apos;t great? <span className="text-slate-400 font-semibold text-base">(pick any)</span>
+                          </p>
+                          <div className="flex flex-col gap-2">
+                            {DOWN_TAGS.map(tag => {
+                              const selected = selectedTags.has(tag);
+                              return (
+                                <motion.button
+                                  key={tag}
+                                  onClick={() => toggleTag(tag)}
+                                  whileTap={tap}
+                                  className={`
+                                    w-full text-left px-5 py-4 rounded-2xl font-semibold text-base
+                                    border-2 transition-colors
+                                    focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-200
+                                    ${selected
+                                      ? 'bg-orange-400 border-orange-400 text-white'
+                                      : 'bg-white border-orange-200 text-slate-700 hover:border-orange-400 hover:bg-orange-100'}
+                                  `}
+                                >
+                                  {selected ? '✓ ' : ''}{tag}
+                                </motion.button>
+                              );
+                            })}
+                          </div>
+                          <motion.button
+                            onClick={handleDone}
+                            whileTap={{ y: 3, scale: 0.98 }}
+                            className="
+                              w-full bg-orange-400 text-white font-extrabold text-lg py-4 rounded-2xl
+                              shadow-[0_4px_0_0_#EA580C] active:shadow-[0_1px_0_0_#EA580C]
+                              focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-300
+                            "
+                          >
+                            Done
+                          </motion.button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
+              )}
+
+              {/* Ask another */}
+              <motion.button
+                variants={rise}
+                onClick={handleAskAnother}
+                whileTap={{ y: 4, scale: 0.98 }}
+                className="
+                  w-full bg-zuzu-teal-bg text-zuzu-teal-dark font-black text-xl
+                  px-6 py-4 rounded-3xl shadow-[0_5px_0_0_#5EEAD4] active:shadow-[0_1px_0_0_#5EEAD4]
+                  focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-200
+                "
+              >
+                Ask another question 🔄
+              </motion.button>
+
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Footer */}
-      <footer className="mt-auto pt-2 pb-1 flex items-center justify-center gap-5">
+      <footer className="relative z-10 mt-auto pt-2 pb-1 flex items-center justify-center gap-5">
         <Link
           href="/privacy"
           className="text-slate-400 hover:text-zuzu-teal text-sm font-semibold transition-colors focus:outline-none focus:underline"
@@ -413,3 +491,11 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     </div>
   );
 }
+
+// ── Motion presets ──────────────────────────────────────────────────────────
+const spring = { type: 'spring' as const, stiffness: 400, damping: 28 };
+const tap = { scale: 0.95 };
+const rise = {
+  hidden: { opacity: 0, y: 20, scale: 0.97 },
+  shown: { opacity: 1, y: 0, scale: 1, transition: spring },
+};

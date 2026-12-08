@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import AgePicker from '@/components/AgePicker';
 import AskScreen from '@/components/AskScreen';
+import { MotionConfig } from 'motion/react';
 
 type AppScreen = 'age-picker' | 'ask';
 
@@ -61,17 +62,17 @@ export default function Home() {
 
   if (screen === 'ask') {
     return (
-      <>
+      <MotionConfig reducedMotion="user">
         {badge}
         <AskScreen age={age} sessionToken={sessionToken} isInternal={isInternal} onReset={() => setScreen('age-picker')} />
-      </>
+      </MotionConfig>
     );
   }
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       {badge}
       <AgePicker onAgeSelected={handleAgeSelected} />
-    </>
+    </MotionConfig>
   );
 }
