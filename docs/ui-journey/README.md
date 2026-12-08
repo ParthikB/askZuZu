@@ -29,3 +29,9 @@ ZuZu animated with Motion: floats, tilts its head while the child types, wiggles
 The rounded Nunito font finally shows, on every screen. It is now loaded with `next/font` from our own domain instead of a Google Fonts `@import` that browsers had been ignoring, so children's browsers no longer contact Google for it.
 
 <img src="2026-12-08-03-nunito-font/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-08-03-nunito-font/desktop.png" width="560" alt="Homescreen on a desktop">
+
+## 2026-12-08 · 04-new-zuzu
+
+A new ZuZu, redrawn as SVG from the owner's reference (`docs/design/zuzu-reference.webp`): glossy white head, black screen with glowing blue ring eyes and smile, orange ear cups and antenna, tank treads. Same six moods, now acted by the head, screen face, ears, antenna and treads (it has no arms). The favicon is the new head. App colours are still teal, to decide later whether they move toward ZuZu's orange.
+
+<img src="2026-12-08-04-new-zuzu/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-08-04-new-zuzu/desktop.png" width="560" alt="Homescreen on a desktop">

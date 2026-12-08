@@ -1,32 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Antenna stick -->
-  <rect x="30" y="6" width="4" height="9" rx="2" fill="#0D9488"/>
-  <!-- Antenna ball -->
-  <circle cx="32" cy="5" r="5.5" fill="#FBBF24"/>
+  <!-- New ZuZu's head (see components/ZuZu.tsx), simplified for small sizes -->
+  <!-- Antenna -->
+  <rect x="31" y="9" width="2.5" height="8" rx="1.25" fill="#2A2D33"/>
+  <circle cx="32.25" cy="7" r="5" fill="#F7951F"/>
+  <rect x="25" y="15" width="14.5" height="4" rx="2" fill="#F7951F"/>
 
-  <!-- Head shadow -->
-  <rect x="8" y="15" width="50" height="42" rx="11" fill="#0F766E"/>
-  <!-- Head -->
-  <rect x="6" y="13" width="50" height="42" rx="11" fill="#0D9488"/>
-  <!-- Head metallic highlight -->
-  <rect x="10" y="16" width="20" height="6" rx="3" fill="#2DD4BF" opacity="0.4"/>
+  <!-- Ear cups -->
+  <ellipse cx="8" cy="38" rx="5.5" ry="11" fill="#2A2D33"/>
+  <ellipse cx="6.5" cy="38" rx="4.5" ry="9.5" fill="#F7951F"/>
+  <ellipse cx="56.5" cy="38" rx="5.5" ry="11" fill="#2A2D33"/>
+  <ellipse cx="58" cy="38" rx="4.5" ry="9.5" fill="#F7951F"/>
+
+  <!-- Shell -->
+  <rect x="7" y="17" width="50.5" height="41" rx="15" fill="#FFFFFF" stroke="#E2D6CC" stroke-width="1.2"/>
 
   <!-- Screen -->
-  <rect x="10" y="19" width="42" height="30" rx="8" fill="#0F172A"/>
-  <!-- Screen scanline -->
-  <rect x="10" y="19" width="42" height="3" rx="2" fill="#1E293B" opacity="0.7"/>
+  <rect x="11.5" y="21.5" width="41.5" height="32" rx="11" fill="#0B0F18"/>
 
-  <!-- Left eye white -->
-  <ellipse cx="22" cy="35" rx="6.5" ry="8.5" fill="white"/>
-  <!-- Left pupil -->
-  <ellipse cx="22" cy="36" rx="3.5" ry="4.5" fill="#0F172A"/>
-  <!-- Left eye shine -->
-  <circle cx="24" cy="33" r="1.5" fill="white"/>
+  <!-- Glowing ring eyes -->
+  <circle cx="24" cy="35" r="5.6" fill="#0B0F18" stroke="#D9F6FF" stroke-width="2.6"/>
+  <circle cx="22.2" cy="33.2" r="1.7" fill="#E9FBFF"/>
+  <circle cx="40.5" cy="35" r="5.6" fill="#0B0F18" stroke="#D9F6FF" stroke-width="2.6"/>
+  <circle cx="38.7" cy="33.2" r="1.7" fill="#E9FBFF"/>
 
-  <!-- Right eye white -->
-  <ellipse cx="42" cy="35" rx="6.5" ry="8.5" fill="white"/>
-  <!-- Right pupil -->
-  <ellipse cx="42" cy="36" rx="3.5" ry="4.5" fill="#0F172A"/>
-  <!-- Right eye shine -->
-  <circle cx="44" cy="33" r="1.5" fill="white"/>
+  <!-- Smile -->
+  <path d="M 28 43.5 L 36.5 43.5 Q 36.5 49 32.25 49 Q 28 49 28 43.5 Z" fill="#D9F6FF"/>
 </svg>

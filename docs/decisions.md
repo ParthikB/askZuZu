@@ -18,8 +18,31 @@ Format: `## YYYY-MM-DD: Decision`, then why, plus where it lives (commit or file
 - Rate limit is in memory, so it is per server instance and resets on deploy.
 - Conversation memory: worth adding? Decide once the dashboard shows how often
   children send short follow-ups ("yes", "why", "more"). See 2026-12-08 below.
+- App colours: stay teal, or move toward the new ZuZu's orange and white? The
+  owner decides after seeing the new ZuZu on the teal app (journey entry 04).
 
 ---
+
+## 2026-12-08: New ZuZu character, drawn as SVG from the owner's reference
+The owner replaced the teal robot with their own design (self/AI-made, kept at
+`docs/design/zuzu-reference.webp`): white head, black glowing screen face,
+orange ears and antenna, tank treads. Redrawn as a layered SVG rather than
+using the image, so the head, face, ears, antenna and treads can each move,
+it stays sharp at any size and costs a few KB. Drawn facing forward (the
+reference is 3/4) so ZuZu looks straight at the child. The orange accent
+stripes on the top of the head were dropped at the owner's request. Same six
+moods as before. The favicon is the new head. (`components/ZuZu.tsx`,
+`app/icon.svg`)
+
+## 2026-12-08: Motion for animation; UI journey log
+ZuZu and the Ask screen animate with Motion (`motion` package): spring
+physics, SVG part animation, and reduce-motion support through
+`MotionConfig reducedMotion="user"`. Lottie and Rive were rejected because
+they would need ZuZu redrawn in another tool. ZuZu never celebrates on a
+prepared safety reply. Nunito is self-hosted with `next/font` (the Google
+Fonts `@import` had never loaded, and children's browsers no longer contact
+Google). Every major UI change gets a homescreen entry in
+`docs/ui-journey/` (`npm run ui:snapshot`), so the owner can look back.
 
 ## 2026-12-08: Follow-up question chip under the answer, with tap logging
 One tappable suggested question under each answer, above "Ask another
