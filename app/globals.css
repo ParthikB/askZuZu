@@ -2,8 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Google Font: Nunito ────────────────────────────────────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+/* Nunito is loaded with next/font in app/layout.tsx (self-hosted, no request */
+/* to Google from the child's browser) and exposed as --font-nunito.          */
 
 /* ── Base resets ────────────────────────────────────────────────────────────── */
 *, *::before, *::after {
@@ -12,7 +12,7 @@
 
 html, body {
   height: 100%;
-  font-family: 'Nunito', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
