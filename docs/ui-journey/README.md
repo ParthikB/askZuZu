@@ -1,0 +1,31 @@
+# UI journey
+
+How askZuZu's homescreen has looked over time, newest at the bottom.
+A new entry is added at every major UI change, before it is committed:
+
+```bash
+npm run ui:snapshot -- <label>
+```
+
+Run it with the offline dev server up (`askzuzu-dev-offline` in
+`.claude/launch.json`, port 3001: no database, no Gemini key). Then replace
+the entry's placeholder line with a sentence or two on what changed.
+
+
+## 2026-12-08 · 01-before-motion
+
+The starting point (commit ee7b6b4): teal ZuZu with CSS blink and thinking dots, age picker, yellow "Let's go!" button. The Ask screen used plain cards and a constantly bouncing Ask button.
+
+<img src="2026-12-08-01-before-motion/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-08-01-before-motion/desktop.png" width="560" alt="Homescreen on a desktop">
+
+## 2026-12-08 · 02-motion-redesign
+
+ZuZu animated with Motion: floats, tilts its head while the child types, wiggles its antenna while thinking, hops and waves at an answer, celebrates a thumbs up, and stays calm on safety replies. Adds a pink chest light and a ground shadow. The Ask screen (not shown here) became a chat layout with chunky press-down buttons and soft colour blobs. Both shots still show the system font: Nunito has never loaded, because its `@import` in `app/globals.css` comes after the Tailwind rules, so browsers ignore it.
+
+<img src="2026-12-08-02-motion-redesign/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-08-02-motion-redesign/desktop.png" width="560" alt="Homescreen on a desktop">
+
+## 2026-12-08 · 03-nunito-font
+
+The rounded Nunito font finally shows, on every screen. It is now loaded with `next/font` from our own domain instead of a Google Fonts `@import` that browsers had been ignoring, so children's browsers no longer contact Google for it.
+
+<img src="2026-12-08-03-nunito-font/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-08-03-nunito-font/desktop.png" width="560" alt="Homescreen on a desktop">

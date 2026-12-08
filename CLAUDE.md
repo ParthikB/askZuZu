@@ -28,6 +28,7 @@ Node 20 via fnm: `source ~/.zshrc && fnm use 20` first.
 | `npm run dev` | App at http://localhost:3000 |
 | `npm run build` | Production build; also the typecheck to run before committing |
 | `npm run safety:run -- --label <name> ...` | Safety test suite (calls Gemini, costs money; ask first) |
+| `npm run ui:snapshot -- <label>` | Screenshots the homescreen (phone + desktop) into `docs/ui-journey/` |
 | `npm run analytics` | Read-only analytics dashboard at http://127.0.0.1:4321 |
 
 `.env.local` needs `GEMINI_API_KEY` and `DATABASE_URL` (see `.env.local.example`).
@@ -60,4 +61,8 @@ Owner marker: `/?me=on` marks a browser so its visits are left out of analytics 
   it to outside services, keep the analytics server on 127.0.0.1, and never write to
   production from scripts or tests (the safety runner unsets `DATABASE_URL`).
 - Gemini calls cost money (paid key). Ask before large runs and say the estimated cost.
+- **UI journey log.** After every major UI change, before committing it, run
+  `npm run ui:snapshot -- <NN-label>` against the offline dev server and describe
+  the change in `docs/ui-journey/README.md`. The owner wants to look back at how
+  the homescreen evolved.
 - Commit messages: short imperative subject (see `git log`). Push only when asked.
