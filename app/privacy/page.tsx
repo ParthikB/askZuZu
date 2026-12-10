@@ -141,7 +141,7 @@ export default function PrivacyPage() {
             <Strong>last 3 questions and answers</Strong> from the same visit again. If one of those questions got a safety reply, we send only the type of reply, not what your child typed.
           </p>
           <p>
-            The page keeps these recent questions only while it is open. It <Strong>forgets them</Strong> when the page is refreshed or the age is changed. This is separate from the log described in section 2.
+            The History tab shows your child all the questions and answers from the same visit. The page keeps these only while it is open. It <Strong>forgets them</Strong> when the page is refreshed or the age is changed. This is separate from the log described in section 2.
           </p>
           <p>
             Whatever is typed in a question is sent and logged as it is, so please remind your child not to type personal details such as their full name, address, school or phone number.

@@ -8,6 +8,7 @@ import { pickMysteryQuestion } from '@/lib/mystery-questions';
 import { addExchange, type AskedReply, type Exchange } from '@/lib/session-history';
 import AnnotatedAnswer from './AnnotatedAnswer';
 import ParentFeedbackModal from './ParentFeedbackModal';
+import SessionHistory, { type HistoryEntry } from './SessionHistory';
 
 interface AskScreenProps {
   age: number;
@@ -18,6 +19,7 @@ interface AskScreenProps {
 }
 
 type ScreenState = 'idle' | 'loading' | 'answered' | 'error';
+type View = 'ask' | 'history';
 type FeedbackState = 'none' | 'selecting-down' | 'submitted';
 
 interface AnswerResult extends AskedReply {
@@ -46,6 +48,10 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
   // In memory only: gone on refresh, and on going back to pick an age (this
   // screen unmounts). "Ask another question" keeps it.
   const historyRef = useRef<Exchange[]>([]);
+  // Every question and answer of this session, for the History tab. Reset the
+  // same way; never sent anywhere.
+  const [entries, setEntries] = useState<HistoryEntry[]>([]);
+  const [view, setView]       = useState<View>('ask');
   const answerRef = useRef<HTMLDivElement>(null);
   const inputRef  = useRef<HTMLInputElement>(null);
 
@@ -74,6 +80,11 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     if (screenState === 'idle' && question.trim()) return 'listening';
     return 'idle';
   };
+
+  function switchView(next: View) {
+    setView(next);
+    window.scrollTo({ top: 0 });
+  }
 
   function handleMystery() {
     if (screenState === 'loading') return;
@@ -105,7 +116,13 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
       });
       const data: AnswerResult = await res.json();
       // Errors, rate limits and "nap" replies are not worth remembering.
-      if (res.ok) historyRef.current = addExchange(historyRef.current, trimmed, data);
+      if (res.ok) {
+        historyRef.current = addExchange(historyRef.current, trimmed, data);
+        setEntries((prev) => [
+          { question: trimmed, answer: data.answer, wasRedirected: data.wasRedirected, logId: data.logId },
+          ...prev,
+        ]);
+      }
       setResult(data);
       setAnswerDisplayedAt(Date.now());
       setScreenState('answered');
@@ -207,14 +224,40 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
         </span>
       </div>
 
-      <div className="relative z-10" aria-live="polite">
+      {/* Ask / History switch. The Ask view is hidden, not removed, so an
+          answer (or one still on its way) is there on coming back. */}
+      <div role="group" aria-label="Choose a view" className="relative z-10 flex gap-1 rounded-full bg-white/80 p-1 shadow-sm">
+        {(['ask', 'history'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => switchView(v)}
+            aria-pressed={view === v}
+            className={`
+              rounded-full px-5 py-2 text-base font-extrabold transition-colors
+              focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-200
+              ${view === v ? 'bg-zuzu-teal text-white' : 'text-zuzu-teal hover:bg-teal-50'}
+            `}
+          >
+            {v === 'ask' ? 'Ask' : `History${entries.length ? ` (${entries.length})` : ''}`}
+          </button>
+        ))}
+      </div>
+
+      {view === 'history' && (
+        <div className="relative z-10 w-full max-w-xl">
+          <SessionHistory entries={entries} />
+        </div>
+      )}
+
+      <div className={`relative z-10 ${view === 'ask' ? '' : 'hidden'}`} aria-live="polite">
         <ZuZu expression={expression} size="small" />
         <span className="sr-only">
           {screenState === 'loading' ? 'ZuZu is thinking' : ''}
         </span>
       </div>
 
-      <div className="relative z-10 w-full max-w-xl flex flex-col gap-4">
+      <div className={`relative z-10 w-full max-w-xl flex-col gap-4 ${view === 'ask' ? 'flex' : 'hidden'}`}>
 
         <AnimatePresence mode="wait" initial={false}>
           {screenState === 'idle' ? (
