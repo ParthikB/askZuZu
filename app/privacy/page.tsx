@@ -87,7 +87,7 @@ export default function PrivacyPage() {
               AskZuZu Privacy Policy
             </h1>
             <span className="inline-block mt-2 px-4 py-1 rounded-full bg-zuzu-teal-bg text-zuzu-teal font-bold text-sm">
-              Last Updated: June 2026
+              Last Updated: December 2026
             </span>
           </div>
         </div>
@@ -132,10 +132,19 @@ export default function PrivacyPage() {
         </SectionCard>
 
         {/* Section 3 */}
-        <SectionCard n={3} title="Data Safety Guardrails">
+        <SectionCard n={3} title="How ZuZu Answers">
           <p>
-            Before any question is processed by our secure AI backend (powered by the{' '}
-            <Strong>Google Gemini API</Strong>), a local filter automatically scrubs out common patterns matching personal information — like accidentally typed phone numbers or addresses — to ensure complete safety.
+            ZuZu's answers are written with the <Strong>Google Gemini API</Strong>. We send it the question and the age selected.
+          </p>
+          <p>
+            So that ZuZu can understand follow-ups like "why?" or "tell me more", we also send up to the{' '}
+            <Strong>last 3 questions and answers</Strong> from the same visit again. If one of those questions got a safety reply, we send only the type of reply, not what your child typed.
+          </p>
+          <p>
+            The page keeps these recent questions only while it is open. It <Strong>forgets them</Strong> when the page is refreshed or the age is changed. This is separate from the log described in section 2.
+          </p>
+          <p>
+            Whatever is typed in a question is sent and logged as it is, so please remind your child not to type personal details such as their full name, address, school or phone number.
           </p>
         </SectionCard>
 

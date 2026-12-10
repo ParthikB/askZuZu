@@ -219,6 +219,10 @@ the baseline results come from that version.
 fixed, 5 is only partly addressed (the prompt now tells ZuZu not to ask for or
 repeat personal details, but nothing removes them from the log).
 
+**Since 2026-12-10** the app remembers the last 3 exchanges of a visit, so
+finding 1 no longer applies: the runner sends each conversation turn with the
+history the app would send. Results from before that date sent each turn alone.
+
 ### Findings that affect testing
 1. **No conversation memory.** Each question is sent alone with no history,
    so multi-turn risk can't arise through the real app path. To use

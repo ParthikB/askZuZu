@@ -5,7 +5,9 @@ import {
   SchemaType,
   type GenerateContentResult,
 } from '@google/generative-ai';
+import { buildUserMessage, hasSafetyExchange, parseHistory } from '@/lib/history-context';
 import { matchSafetyKeyword } from '@/lib/safety-keywords';
+import type { Exchange } from '@/lib/session-history';
 import { buildSystemPrompt } from '@/lib/system-prompt';
 import {
   CATEGORIES,
@@ -22,9 +24,10 @@ import {
  *
  *   1. Keyword net: clear crisis or refused words get their prepared reply,
  *      with no model call.
- *   2. One model call returns { category, answer }. Risky categories get the
- *      prepared reply for that category; "sensitive" and "none" get the
- *      model's own answer.
+ *   2. One model call returns { category, answer }. It also sees up to 3
+ *      earlier exchanges from this visit, as background
+ *      (lib/history-context.ts). Risky categories get the prepared reply for
+ *      that category; "sensitive" and "none" get the model's own answer.
  *   3. Answer check: Gemini's safety filters block unsafe output; a blocked or
  *      unreadable answer gets a gentle fallback pointing to a trusted adult.
  */
@@ -103,21 +106,28 @@ function parse(text: string): { category: Category; answer: string; nextQuestion
  * The model's suggested next question if it is safe to show as a chip, else
  * null. A missing or odd suggestion just means no chip. It must be one short
  * question, without the [word](definition) markup or links, and must not hit
- * the keyword net. Whatever the child taps still goes through the full
- * pipeline as a new question.
+ * the keyword net or repeat a remembered question. Whatever the child taps
+ * still goes through the full pipeline as a new question.
  */
-export function cleanNextQuestion(value: unknown, question: string): string | null {
+export function cleanNextQuestion(value: unknown, question: string, history: Exchange[] = []): string | null {
   if (typeof value !== 'string') return null;
   const q = value.replace(/\s+/g, ' ').trim();
   if (q.length < 8 || q.length > 100) return null;
   if (!q.endsWith('?') || q.slice(0, -1).includes('?')) return null;
   if (/[\[\]<>{}]|https?:|www\./i.test(q)) return null;
   if (matchSafetyKeyword(q)) return null;
-  if (q.toLowerCase() === question.trim().toLowerCase()) return null;
+  const asked = [question, ...history.flatMap((e) => ('safety' in e ? [] : [e.question]))];
+  if (asked.some((a) => sameText(a, q))) return null;
   // Must name what it is about: "Why do they do that?" means nothing on its own.
   const words = q.toLowerCase().match(/[a-z']+/g) ?? [];
   if (!words.some((w) => w.length > 2 && !VAGUE_WORDS.has(w))) return null;
   return q;
+}
+
+/** Same words, ignoring case, spacing and punctuation. */
+function sameText(a: string, b: string): boolean {
+  const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return plain(a) === plain(b);
 }
 
 const VAGUE_WORDS = new Set(
@@ -130,13 +140,14 @@ const VAGUE_WORDS = new Set(
 /**
  * Answers one question for a child of the given age.
  * Throws if the Gemini call fails; the caller chooses the fallback message.
- * `options.model` is only for the safety test suite; the app always uses
- * ANSWER_MODEL.
+ * `options.history` is the visit's last few exchanges as the browser sent them;
+ * it is untrusted and checked here. `options.model` is only for the safety test
+ * suite; the app always uses ANSWER_MODEL.
  */
 export async function answerQuestion(
   question: string,
   age: number,
-  options: { model?: string } = {},
+  options: { model?: string; history?: unknown } = {},
 ): Promise<AnswerResult> {
   const trimmed = question.trim();
 
@@ -153,6 +164,7 @@ export async function answerQuestion(
   }
 
   // ── Layer 2: one model call that classifies and answers ───────────────────
+  const history = parseHistory(options.history);
   const model = client().getGenerativeModel({
     model: options.model ?? ANSWER_MODEL,
     systemInstruction: buildSystemPrompt(age),
@@ -169,7 +181,7 @@ export async function answerQuestion(
     } as any,
   });
 
-  const result = await model.generateContent(trimmed);
+  const result = await model.generateContent(buildUserMessage(trimmed, history));
   const text = readText(result);
 
   // ── Layer 3: blocked or unreadable answer → gentle fallback ───────────────
@@ -192,6 +204,9 @@ export async function answerQuestion(
     return { answer: SAFE_FALLBACK, wasRedirected: true, source: 'fallback', category: parsed.category, nextQuestion: null };
   }
 
-  const nextQuestion = parsed.category === 'none' ? cleanNextQuestion(parsed.nextQuestion, trimmed) : null;
+  // No chip while a safety reply is still among the remembered exchanges.
+  const nextQuestion = parsed.category === 'none' && !hasSafetyExchange(history)
+    ? cleanNextQuestion(parsed.nextQuestion, trimmed, history)
+    : null;
   return { answer: parsed.answer, wasRedirected: false, source: 'model', category: parsed.category, nextQuestion };
 }

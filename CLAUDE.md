@@ -45,6 +45,10 @@ Optional: `ANALYTICS_DATABASE_URL` (read-only role). Never print or commit their
      Categories `self_harm, unsafe, emergency, worried_about_someone, refuse` →
      hand-written reply from `lib/safe-replies.ts`; `sensitive, none` → model's answer.
    - **Answer check**: Gemini safety filters at BLOCK_MEDIUM_AND_ABOVE; blocked → `SAFE_FALLBACK`.
+   - **Short memory**: the browser keeps the last 3 exchanges in memory (`lib/session-history.ts`) and
+     sends them with each question. The server treats them as untrusted (`lib/history-context.ts`) and
+     passes them to the model as labelled data in the user message. After a safety reply only the
+     category is kept. Never logged; cleared on refresh or when picking an age.
 4. `components/AnnotatedAnswer.tsx` renders `[word](definition)` as tappable vocabulary badges.
 
 Other features: Mystery Question (`lib/mystery-questions.ts`), thumbs up/down with

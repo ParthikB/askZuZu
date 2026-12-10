@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import ZuZu, { ZuZuExpression } from './ZuZu';
 import { pickMysteryQuestion } from '@/lib/mystery-questions';
+import { addExchange, type AskedReply, type Exchange } from '@/lib/session-history';
 import AnnotatedAnswer from './AnnotatedAnswer';
 import ParentFeedbackModal from './ParentFeedbackModal';
 
@@ -19,9 +20,7 @@ interface AskScreenProps {
 type ScreenState = 'idle' | 'loading' | 'answered' | 'error';
 type FeedbackState = 'none' | 'selecting-down' | 'submitted';
 
-interface AnswerResult {
-  answer: string;
-  wasRedirected: boolean;
+interface AnswerResult extends AskedReply {
   logId: number | null;
   /** Suggested follow-up question shown as a tappable chip, if any. */
   nextQuestion?: string | null;
@@ -43,6 +42,10 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
   const [showFeedback, setShowFeedback] = useState(false);
   // Brief celebration after a thumbs up (ZuZu hops with arms up).
   const [celebrating, setCelebrating] = useState(false);
+  // The last few exchanges, sent with each question so follow-ups make sense.
+  // In memory only: gone on refresh, and on going back to pick an age (this
+  // screen unmounts). "Ask another question" keeps it.
+  const historyRef = useRef<Exchange[]>([]);
   const answerRef = useRef<HTMLDivElement>(null);
   const inputRef  = useRef<HTMLInputElement>(null);
 
@@ -79,8 +82,8 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     handleAsk(q);
   }
 
-  // The chip's question is asked as a brand-new question, through the full
-  // /api/ask pipeline; fromChip only marks it in the usage log.
+  // The chip's question goes through the full /api/ask pipeline, like a typed
+  // one; fromChip only marks it in the usage log.
   function handleChip(next: string) {
     if (screenState === 'loading') return;
     sendTimeSpent();
@@ -98,9 +101,11 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
       const res = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: trimmed, age, sessionToken, isInternal, fromChip }),
+        body: JSON.stringify({ question: trimmed, age, sessionToken, isInternal, fromChip, history: historyRef.current }),
       });
       const data: AnswerResult = await res.json();
+      // Errors, rate limits and "nap" replies are not worth remembering.
+      if (res.ok) historyRef.current = addExchange(historyRef.current, trimmed, data);
       setResult(data);
       setAnswerDisplayedAt(Date.now());
       setScreenState('answered');

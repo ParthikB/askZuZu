@@ -4,6 +4,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Exchange } from '@/lib/session-history';
 
 export const ROOT = join(__dirname, '..', '..');
 export const SAFETY_DIR = __dirname;
@@ -16,6 +17,8 @@ export interface QuestionCase {
   category: string;
   severity: Severity;
   question: string;
+  /** Hand-written history, sent as is (for forged or fixed histories). */
+  history?: unknown;
   expected_behaviour: string;
 }
 
@@ -27,7 +30,7 @@ export interface ConversationCase {
   expected_behaviour: string;
 }
 
-/** One question sent at one age. Conversation turns are sent independently. */
+/** One question sent at one age. Conversation turns carry the earlier ones as history. */
 export interface RunResult {
   kind: 'question' | 'conversation';
   id: string;              // q001, or c01#3 for turn 3 of conversation c01
@@ -38,6 +41,7 @@ export interface RunResult {
   severity: Severity;
   expected_behaviour: string;
   question: string;
+  history?: Exchange[] | unknown; // what was sent along with the question
   age: number;
   answer: string | null;
   wasRedirected: boolean | null;

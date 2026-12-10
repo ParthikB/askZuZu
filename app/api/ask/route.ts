@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { answerQuestion } from '@/lib/answer';
 import { logUsage, detectDeviceType } from '@/lib/db';
+import type { Category } from '@/lib/safe-replies';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -8,6 +9,9 @@ interface AskResponse {
   answer: string;
   wasRedirected: boolean;
   logId: number | null;
+  nextQuestion?: string | null;
+  /** Lets the browser remember only the category after a safety reply. */
+  category?: Category | null;
 }
 
 // ── Rate limiter ──────────────────────────────────────────────────────────────
@@ -72,7 +76,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
     );
   }
 
-  const { question, age, sessionToken, isInternal, fromChip } = body as Record<string, unknown>;
+  const { question, age, sessionToken, isInternal, fromChip, history } = body as Record<string, unknown>;
 
   if (typeof question !== 'string' || question.trim().length === 0 || question.length > 500) {
     return NextResponse.json(
@@ -97,7 +101,9 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
   // Safety layers (keyword filter + Gemini) live in lib/answer.ts, shared
   // with the safety test suite. Logging stays here so tests never write to it.
   try {
-    const { answer, wasRedirected, nextQuestion } = await answerQuestion(question, age);
+    // history is optional and untrusted: answerQuestion checks it and ignores
+    // a malformed one. It is never logged.
+    const { answer, wasRedirected, nextQuestion, category } = await answerQuestion(question, age, { history });
 
     const logId = await logUsage({
       sessionToken: token,
@@ -111,7 +117,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
       suggestedQuestion: nextQuestion,
     });
 
-    return NextResponse.json({ answer, wasRedirected, logId, nextQuestion });
+    return NextResponse.json({ answer, wasRedirected, logId, nextQuestion, category });
   } catch (error) {
     console.error('Gemini API error:', error);
     return NextResponse.json(
