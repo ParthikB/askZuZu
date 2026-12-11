@@ -72,14 +72,26 @@ async function chipColumnsExist() {
   return hasChip;
 }
 
+// The failed_calls table arrives with a migration too. Checked until it exists,
+// so the dashboard picks it up without a restart.
+let hasFailures = false;
+async function failuresTableExists() {
+  if (!hasFailures) {
+    const rows = await sql`SELECT to_regclass('public.failed_calls') IS NOT NULL AS ok`;
+    hasFailures = rows[0].ok;
+  }
+  return hasFailures;
+}
+
 async function load(range, includeMine) {
   const since = RANGES[range] ?? RANGES['30d'];
   const marker = await markerExists();
   const notMine = marker && !includeMine ? 'AND NOT is_internal' : '';
   const chip = await chipColumnsExist();
+  const failuresReady = await failuresTableExists();
   const chipCols = chip ? ', from_chip, suggested_question' : '';
   // One READ ONLY transaction: nothing here can write, whatever the role allows.
-  const [questions, visits, firstVisits, feedback] = await sql.transaction(
+  const [questions, visits, firstVisits, feedback, failures] = await sql.transaction(
     [
       sql.query(
         `SELECT id, session_token, user_age, device_type, timestamp, child_question, zuzu_response,
@@ -103,10 +115,17 @@ async function load(range, includeMine) {
           WHERE created_at > now() - $1::interval ORDER BY created_at DESC LIMIT 500`,
         [since],
       ),
+      ...(failuresReady ? [sql.query(
+        `SELECT timestamp, user_age, device_type, child_question, after_try_again, attempt,
+                reason, detail, duration_ms, outcome
+           FROM failed_calls WHERE timestamp > now() - $1::interval ${includeMine ? '' : 'AND NOT is_internal'}
+          ORDER BY timestamp DESC, id DESC LIMIT ${MAX_ROWS}`,
+        [since],
+      )] : []),
     ],
     { readOnly: true },
   );
-  return { range, includeMine, marker, chip, generatedAt: new Date().toISOString(), questions, visits, firstVisits, feedback };
+  return { range, includeMine, marker, chip, generatedAt: new Date().toISOString(), questions, visits, firstVisits, feedback, failures: failures ?? null };
 }
 
 const page = () => readFileSync(join(HERE, 'index.html'));

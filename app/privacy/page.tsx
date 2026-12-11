@@ -119,6 +119,7 @@ export default function PrivacyPage() {
             <Bullet>The age bucket selected on the dial (e.g., 6 or 14).</Bullet>
             <Bullet>The text of the question asked.</Bullet>
             <Bullet>The text of ZuZu's response (with the child's first name taken out, if ZuZu used it).</Bullet>
+            <Bullet>If ZuZu couldn't answer: the same details, plus the time and what went wrong.</Bullet>
             <Bullet>A randomized, temporary session string (cleared when the app closes).</Bullet>
             <Bullet>Generalized device category (e.g., "mobile" or "desktop").</Bullet>
           </ul>

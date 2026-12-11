@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { answerQuestion } from '@/lib/answer';
+import { withOneRetry } from '@/lib/call-failures';
 import { cleanFirstName, withoutName } from '@/lib/child-name';
-import { logUsage, detectDeviceType } from '@/lib/db';
+import { logFailedCalls, logUsage, detectDeviceType } from '@/lib/db';
 import type { Category } from '@/lib/safe-replies';
+
+// Room for two 20-second tries (lib/call-failures.ts) and the logging.
+export const maxDuration = 60;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -79,7 +83,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
     );
   }
 
-  const { question, age, sessionToken, isInternal, fromChip, history, childName } = body as Record<string, unknown>;
+  const { question, age, sessionToken, isInternal, fromChip, history, childName, isTryAgain } = body as Record<string, unknown>;
 
   if (typeof question !== 'string' || question.trim().length === 0 || question.length > 500) {
     return NextResponse.json(
@@ -103,32 +107,41 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
 
   // Safety layers (keyword filter + Gemini) live in lib/answer.ts, shared
   // with the safety test suite. Logging stays here so tests never write to it.
-  try {
-    // history and childName are optional and untrusted: answerQuestion checks
-    // them and ignores malformed ones. They are never logged, and the name is
-    // taken out of ZuZu's logged text (the child's own question is logged as typed).
-    const reply = await answerQuestion(question, age, { history, childName });
-    const { answer, wasRedirected, nextQuestions, category } = reply;
-    const name = reply.childName ?? cleanFirstName(childName);
+  // history and childName are optional and untrusted: answerQuestion checks
+  // them and ignores malformed ones. They are never logged, and the name is
+  // taken out of ZuZu's logged text (the child's own question is logged as typed).
+  const { value: reply, failures } = await withOneRetry(() => answerQuestion(question, age, { history, childName }));
 
-    const logId = await logUsage({
-      sessionToken: token,
-      userAge: age,
-      deviceType,
-      childQuestion: question.trim(),
-      zuzuResponse: withoutName(answer, name),
-      wasRedirected,
-      isInternal: isInternal === true,
-      fromChip: fromChip === true,
-      suggestedQuestions: nextQuestions,
-    });
+  const asked = { sessionToken: token, userAge: age, deviceType, childQuestion: question.trim(), isInternal: isInternal === true };
+  const logFailures = () => logFailedCalls(
+    { ...asked, afterTryAgain: isTryAgain === true },
+    failures.map((failure, i) => ({
+      ...failure,
+      attempt: i + 1,
+      outcome: reply ? 'retry_worked' : i + 1 < failures.length ? 'retry_failed' : 'shown',
+    })),
+  );
 
-    return NextResponse.json({ answer, wasRedirected, logId, nextQuestions, category, childName: reply.childName });
-  } catch (error) {
-    console.error('Gemini API error:', error);
+  if (!reply) {
+    await logFailures();
     return NextResponse.json(
       { answer: "ZuZu is taking a little nap right now — try again in a moment! 💤", wasRedirected: false, logId: null },
       { status: 503 }
     );
   }
+
+  const { answer, wasRedirected, nextQuestions, category } = reply;
+  const name = reply.childName ?? cleanFirstName(childName);
+  const [logId] = await Promise.all([
+    logUsage({
+      ...asked,
+      zuzuResponse: withoutName(answer, name),
+      wasRedirected,
+      fromChip: fromChip === true,
+      suggestedQuestions: nextQuestions,
+    }),
+    logFailures(),
+  ]);
+
+  return NextResponse.json({ answer, wasRedirected, logId, nextQuestions, category, childName: reply.childName });
 }

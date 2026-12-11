@@ -67,3 +67,25 @@ ALTER TABLE unique_opens  ADD COLUMN IF NOT EXISTS is_internal BOOLEAN NOT NULL 
 -- suggested_question.
 ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS from_chip          BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS suggested_question TEXT;
+
+-- Failed calls (2026-12-11): one row per call that got no answer, so a question
+-- whose automatic retry also failed has two rows. Answered questions are in
+-- usage_logs. reason and outcome values are explained in lib/call-failures.ts;
+-- attempt is 2 for the automatic retry; after_try_again means the child had
+-- tapped "Try again".
+CREATE TABLE IF NOT EXISTS failed_calls (
+  id              SERIAL PRIMARY KEY,
+  timestamp       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  session_token   TEXT         NOT NULL,
+  user_age        INTEGER      NOT NULL,
+  device_type     TEXT         NOT NULL,
+  child_question  TEXT         NOT NULL,
+  is_internal     BOOLEAN      NOT NULL DEFAULT FALSE,
+  after_try_again BOOLEAN      NOT NULL DEFAULT FALSE,
+  attempt         SMALLINT     NOT NULL,
+  reason          TEXT         NOT NULL,
+  detail          TEXT         NOT NULL DEFAULT '',
+  duration_ms     INTEGER      NOT NULL DEFAULT 0,
+  outcome         TEXT         NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_failed_calls_timestamp ON failed_calls (timestamp);

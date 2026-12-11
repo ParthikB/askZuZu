@@ -235,6 +235,12 @@
     </section>
 
     <section class="card span-12">
+      <h2>Failed calls</h2>
+      <p class="sub">Questions that got no answer, including ones the automatic retry fixed · click a row for the error text</p>
+      <div id="failures"></div>
+    </section>
+
+    <section class="card span-12">
       <h2>Recent questions</h2>
       <p class="sub">Newest first · click a row to see ZuZu's answer</p>
       <div class="scroll" id="recent"></div>
@@ -402,6 +408,57 @@
       hint ? el('div', { class: 'hint', text: hint }) : null);
   }
 
+  // Keys are the reason and outcome values from lib/call-failures.ts.
+  const REASONS = {
+    overloaded: 'Gemini was overloaded',
+    gemini_limit: 'Gemini limit reached',
+    timeout: 'Gemini took too long',
+    rejected: 'Gemini refused it',
+    gemini_error: 'Other Gemini error',
+    other: 'Our server: code error',
+    no_connection: 'No internet (child)',
+    no_reply: 'Our server: no reply',
+    bad_reply: 'Our server: bad reply',
+    question_limit: 'Over 10 questions/min',
+  };
+  const OUTCOMES = {
+    retry_worked: ['Nothing: the retry worked', '--good'],
+    retry_failed: ['Nothing yet: retried, failed again', '--axis'],
+    shown: ['A nap or rest message', '--critical'],
+  };
+
+  function renderFailures(X) {
+    const box = $('failures'); box.replaceChildren();
+    if (!X) { box.append(el('div', { class: 'empty', text: 'Not recording yet: the failed_calls table has to be added to the database first (see schema.sql).' })); return; }
+    if (!X.length) { box.append(el('div', { class: 'empty', text: 'No failed calls in this period.' })); return; }
+
+    const reasons = new Map();
+    for (const x of X) reasons.set(x.reason, (reasons.get(x.reason) || 0) + 1);
+    const bars = el('div', { style: 'max-width:640px;margin-bottom:16px' });
+    box.append(bars);
+    hbars(bars, [...reasons].map(([r, value]) => ({ name: REASONS[r] ?? r, value })).sort((a, b) => b.value - a.value), '');
+
+    const t = el('table'), tb = el('tbody');
+    t.append(el('thead', {}, el('tr', {}, ...['When', 'Age', 'Device', 'Question', 'Why it failed', 'What the child saw'].map((h, i) => el('th', { class: i === 1 ? 'num' : '', text: h })))));
+    for (const x of X.slice(0, 200)) {
+      const [saw, color] = OUTCOMES[x.outcome] ?? [x.outcome, '--axis'];
+      const row = el('tr', { class: 'q', tabindex: 0 },
+        el('td', { text: timeLabel(x.timestamp), style: 'white-space:nowrap' }),
+        el('td', { class: 'num', text: x.user_age }),
+        el('td', { text: x.device_type === 'mobile' ? 'Phone' : 'Computer' }),
+        el('td', { class: 'qtext', text: x.child_question }),
+        el('td', { text: REASONS[x.reason] ?? x.reason }),
+        el('td', {}, el('span', { class: 'tag' }, el('span', { class: 'dot', style: `background:var(${color})` }), document.createTextNode(saw))));
+      const call = [x.attempt === 2 ? 'Automatic retry' : 'First call', x.after_try_again ? 'after tapping Try again' : '', `failed after ${(x.duration_ms / 1000).toFixed(1)}s`].filter(Boolean).join(', ');
+      const more = el('tr', { class: 'answer', hidden: '' }, el('td', { colspan: 6, style: 'overflow-wrap:anywhere', text: `${call}. ${x.detail}` }));
+      const toggle = () => { more.hidden = !more.hidden; };
+      row.addEventListener('click', toggle);
+      row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      tb.append(row, more);
+    }
+    t.append(tb); box.append(el('div', { class: 'scroll' }, t));
+  }
+
   function render() {
     const d = state.data; if (!d) return;
     const Q = d.questions, V = d.visits, F = d.firstVisits;
@@ -426,6 +483,8 @@
       tile('Safety replies', fmt(safety.length), Q.length ? `${pct(safety.length, Q.length)} of questions` : ''),
       tile('Follow-up taps', !d.chip ? '–' : chipShown ? pct(chipTaps, chipShown) : '–',
         !d.chip ? 'Needs the chip migration' : `${chipTaps} tapped, ${chipShown} answers had suggestions`),
+      tile('Failed calls', d.failures ? fmt(d.failures.length) : '–',
+        d.failures ? `${d.failures.filter((x) => x.outcome === 'shown').length} seen by a child` : 'Needs the failed_calls table'),
     );
 
     // Trend
@@ -509,6 +568,8 @@
       for (const q of safety.slice(0, 12)) tb.append(el('tr', {}, el('td', { text: timeLabel(q.timestamp), style: 'white-space:nowrap' }), el('td', { class: 'num', text: q.user_age }), el('td', { class: 'qtext', text: q.child_question })));
       t.append(tb); sf.append(t);
     }
+
+    renderFailures(d.failures);
 
     // Recent
     const rc = $('recent'); rc.replaceChildren();

@@ -23,6 +23,22 @@ Format: `## YYYY-MM-DD: Decision`, then why, plus where it lives (commit or file
 
 ---
 
+## 2026-12-11: One automatic retry, one "Try again", and failed calls are logged
+On 2026-12-10 around 8 pm the owner kept getting the "nap" message while testing.
+Most likely Gemini was overloaded, but it couldn't be proven: failures were not
+saved and Vercel keeps logs for about an hour. Now:
+- The server retries a failed Gemini call once, after a second. Each try is given
+  up after 20 seconds.
+- If both fail, the child sees the nap message and one "Try again" button, which
+  keeps the question. If that fails too, ZuZu says it needs a little rest and the
+  button is gone. A new question starts fresh.
+- Every failed call is saved in `failed_calls` with the question (owner's choice),
+  the reason and the error text, and shown on the dashboard. The browser reports
+  failures the server can't see, such as a lost connection.
+The retry sits in the route, not in `lib/answer.ts`, so the safety pipeline is
+unchanged: each try runs all of it. (`lib/call-failures.ts`,
+`lib/report-failure.ts`, `app/api/ask/route.ts`, `components/AskScreen.tsx`)
+
 ## 2026-12-11: Up to 3 follow-up questions instead of 1
 Owner's request. Still one Gemini call; each suggestion passes the same checks
 as the single one did, and repeats are dropped, so a child may see fewer than 3

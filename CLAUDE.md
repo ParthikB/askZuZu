@@ -37,7 +37,8 @@ Optional: `ANALYTICS_DATABASE_URL` (read-only role). Never print or commit their
 ## How a question becomes an answer
 1. `components/AgePicker.tsx` (age) → `components/AskScreen.tsx` (question)
 2. `POST /api/ask` (`app/api/ask/route.ts`): rate limit 10/min/IP (in memory),
-   input validation, then `answerQuestion()`, then logging via `lib/db.ts`.
+   input validation, then `answerQuestion()` (retried once if it fails, `lib/call-failures.ts`), then logging
+   via `lib/db.ts`. Failed calls go to the `failed_calls` table with the question and the reason.
 3. `lib/answer.ts` is the shared pipeline (the route and the safety runner both use it; no logging inside):
    - **Keyword net**: `lib/safety-keywords.ts`, whole-word matches → prepared reply, no model call
    - **Model**: one Gemini call returns JSON `{category, answer, next_questions, child_name}` (up to 3 follow-up chips). The prompt is in `lib/system-prompt.ts`
