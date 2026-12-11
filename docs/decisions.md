@@ -62,6 +62,14 @@ remembered. Safety status: cases c24-c26 and q134-q137 at age 9 (14 calls, then
 rerun since this prompt change.
 (`lib/child-name.ts`, `components/useIdleReset.ts`, `app/privacy/page.tsx`)
 
+## 2026-12-11: One branch and one folder per piece of work
+Two sessions were editing the same folder. One committed the other's half-finished
+files, and that Vercel deploy failed (586f442, undone in 11fc442; the live site
+was not affected). A branch alone doesn't prevent this, because switching
+branches switches the shared folder for every session, so each piece of work now
+gets its own git worktree. Short-lived branches were chosen over one long-running
+analytics branch, which would drift from main. (Rule in `CLAUDE.md`)
+
 ## 2026-12-10: History tab on the Ask screen
 An "Ask / History" switch shows every question and answer of the session,
 newest first. Held in the browser's memory only, and reset with the session

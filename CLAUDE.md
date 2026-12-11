@@ -71,4 +71,14 @@ Owner marker: `/?me=on` marks a browser so its visits are left out of analytics 
   `npm run ui:snapshot -- <NN-label>` against the offline dev server and describe
   the change in `docs/ui-journey/README.md`. The owner wants to look back at how
   the homescreen evolved.
+- **One branch and one folder per piece of work.** Several Claude sessions work on this
+  project at once, and they share whatever folder they are in. Before changing files, make
+  your own: `git worktree add -b <name> ../askZuZu-<name> main`, and edit only there.
+  Keep the `askZuZu` folder on `main`, with no unfinished work in it; don't switch its
+  branch. `node_modules` and `.env.local` are not copied to a new folder.
+  - Stage files by name, never `git add -A` or `git commit -a` in a shared folder. If
+    you see changes you didn't make, leave them alone and tell the owner.
+  - Merge into `main` only when the owner says so, then remove the folder
+    (`git worktree remove`) and the branch. Keep branches short-lived.
+  - Don't name a branch after a folder in the repo (`analytics`, `docs`): git confuses them.
 - Commit messages: short imperative subject (see `git log`). Push only when asked.
