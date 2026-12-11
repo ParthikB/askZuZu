@@ -5,9 +5,12 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import ZuZu, { ZuZuExpression } from './ZuZu';
 import { pickMysteryQuestion } from '@/lib/mystery-questions';
+import { reportFailure, sendWaitingReports } from '@/lib/report-failure';
 import { addExchange, type AskedReply, type Exchange } from '@/lib/session-history';
+import type { BrowserReason } from '@/lib/call-failures';
 import AnnotatedAnswer from './AnnotatedAnswer';
 import ParentFeedbackModal from './ParentFeedbackModal';
+import { useIdleReset } from './useIdleReset';
 import SessionHistory, { type HistoryEntry } from './SessionHistory';
 
 interface AskScreenProps {
@@ -24,9 +27,20 @@ type FeedbackState = 'none' | 'selecting-down' | 'submitted';
 
 interface AnswerResult extends AskedReply {
   logId: number | null;
-  /** Suggested follow-up question shown as a tappable chip, if any. */
-  nextQuestion?: string | null;
+  /** Up to 3 suggested follow-up questions, shown as tappable chips. */
+  nextQuestions?: string[];
+  /** The child's first name, if they gave it in this question. */
+  childName?: string | null;
 }
+
+/** A question that failed; "Try again" asks it once more, only once. */
+interface FailedAsk { question: string; fromChip: boolean; }
+
+const NAP_MESSAGE = 'ZuZu is taking a little nap right now — try again in a moment! 💤';
+const REST_MESSAGE = 'ZuZu needs a little rest right now. Please come back in a few minutes! 😴';
+
+// A little longer than the server's own limit (maxDuration in app/api/ask).
+const REPLY_TIMEOUT_MS = 65_000;
 
 const DOWN_TAGS = [
   "I didn't understand it.",
@@ -48,14 +62,27 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
   // In memory only: gone on refresh, and on going back to pick an age (this
   // screen unmounts). "Ask another question" keeps it.
   const historyRef = useRef<Exchange[]>([]);
+  // First name, if the child offered it. Kept and reset the same way.
+  const childNameRef = useRef<string | null>(null);
   // Every question and answer of this session, for the History tab. Reset the
   // same way; never sent anywhere.
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [view, setView]       = useState<View>('ask');
+  // Set while the "Try again" button is offered.
+  const [failedAsk, setFailedAsk] = useState<FailedAsk | null>(null);
   const answerRef = useRef<HTMLDivElement>(null);
   const inputRef  = useRef<HTMLInputElement>(null);
 
+  // Going back to the age picker unmounts this screen, which ends the session.
+  useIdleReset(onReset);
+
   useEffect(() => { inputRef.current?.focus(); }, []);
+
+  // Failure reports held back by a lost connection go out when it returns.
+  useEffect(() => {
+    window.addEventListener('online', sendWaitingReports);
+    return () => window.removeEventListener('online', sendWaitingReports);
+  }, []);
 
   useEffect(() => {
     if (screenState === 'answered' || screenState === 'error') {
@@ -102,33 +129,78 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     handleAsk(next, true);
   }
 
-  async function handleAsk(questionOverride?: string, fromChip = false) {
+  function handleTryAgain() {
+    if (failedAsk) handleAsk(failedAsk.question, failedAsk.fromChip, true);
+  }
+
+  async function handleAsk(questionOverride?: string, fromChip = false, isTryAgain = false) {
     const trimmed = (questionOverride ?? question).trim();
     if (!trimmed || screenState === 'loading') return;
     setScreenState('loading');
     setResult(null);
     setAnswerDisplayedAt(null);
+    setFailedAsk(null);
+
+    const startedAt = Date.now();
+    const report = (reason: BrowserReason, detail: string) => reportFailure({
+      question: trimmed, age, sessionToken, isInternal, afterTryAgain: isTryAgain,
+      reason, detail, durationMs: Date.now() - startedAt,
+    });
+    // The first failure offers "Try again"; if that fails too, ZuZu rests.
+    const showFailure = () => {
+      setResult({ answer: isTryAgain ? REST_MESSAGE : NAP_MESSAGE, wasRedirected: false, logId: null });
+      setFailedAsk(isTryAgain ? null : { question: trimmed, fromChip });
+      setScreenState('error');
+    };
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REPLY_TIMEOUT_MS);
     try {
       const res = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: trimmed, age, sessionToken, isInternal, fromChip, history: historyRef.current }),
+        body: JSON.stringify({
+          question: trimmed, age, sessionToken, isInternal, fromChip, isTryAgain,
+          history: historyRef.current, childName: childNameRef.current,
+        }),
+        signal: controller.signal,
       });
-      const data: AnswerResult = await res.json();
+      const data = (await res.json().catch((err) => {
+        if (controller.signal.aborted) throw err;
+        return null;
+      })) as AnswerResult | null;
+
+      if (!data) {
+        report('bad_reply', `HTTP ${res.status}`);
+        showFailure();
+        return;
+      }
+      // The server has already recorded this one.
+      if (res.status >= 500) {
+        showFailure();
+        return;
+      }
       // Errors, rate limits and "nap" replies are not worth remembering.
       if (res.ok) {
         historyRef.current = addExchange(historyRef.current, trimmed, data);
+        if (data.childName) childNameRef.current = data.childName;
         setEntries((prev) => [
           { question: trimmed, answer: data.answer, wasRedirected: data.wasRedirected, logId: data.logId },
           ...prev,
         ]);
+        void sendWaitingReports();
+      } else if (res.status === 429) {
+        report('question_limit', 'More than 10 questions in a minute');
       }
       setResult(data);
       setAnswerDisplayedAt(Date.now());
-      setScreenState('answered');
-    } catch {
-      setResult({ answer: "ZuZu is taking a little nap right now — try again in a moment! 💤", wasRedirected: false, logId: null });
-      setScreenState('error');
+      setScreenState(res.ok ? 'answered' : 'error');
+    } catch (err) {
+      if (controller.signal.aborted) report('no_reply', `No reply within ${REPLY_TIMEOUT_MS / 1000} seconds`);
+      else report('no_connection', String(err));
+      showFailure();
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -191,6 +263,7 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     setAnswerDisplayedAt(null);
     setFeedbackState('none');
     setSelectedTags(new Set());
+    setFailedAsk(null);
     setScreenState('idle');
     setTimeout(() => inputRef.current?.focus(), 50);
   }
@@ -371,25 +444,26 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
                 <AnnotatedAnswer text={result.answer} logId={result.logId} />
               </motion.div>
 
-              {/* Suggested follow-up: asked as a new question when tapped */}
-              {screenState === 'answered' && result.nextQuestion && (
+              {/* Suggested follow-ups: each is asked as a new question when tapped */}
+              {screenState === 'answered' && result.nextQuestions?.map((next) => (
                 <motion.button
+                  key={next}
                   variants={rise}
-                  onClick={() => handleChip(result.nextQuestion!)}
-                  aria-label={`Ask ZuZu: ${result.nextQuestion}`}
+                  onClick={() => handleChip(next)}
+                  aria-label={`Ask ZuZu: ${next}`}
                   whileHover={{ scale: 1.01 }}
                   whileTap={tap}
                   className="
                     w-full flex items-center gap-3 text-left
                     rounded-3xl bg-amber-100 shadow-[0_4px_0_0_#FDE68A]
-                    px-5 py-4 text-amber-900 font-bold text-lg
+                    px-5 py-3 text-amber-900 font-bold text-lg
                     focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-200
                   "
                 >
                   <span className="text-2xl shrink-0" aria-hidden="true">💡</span>
-                  <span>{result.nextQuestion}</span>
+                  <span>{next}</span>
                 </motion.button>
-              )}
+              ))}
 
               {/* Feedback: only when there's a logId to attach it to */}
               {result.logId && (
@@ -498,6 +572,22 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
                 </motion.div>
               )}
 
+              {/* Offered once per question, and the question is kept */}
+              {screenState === 'error' && failedAsk && (
+                <motion.button
+                  variants={rise}
+                  onClick={handleTryAgain}
+                  whileTap={{ y: 4, scale: 0.98 }}
+                  className="
+                    w-full bg-zuzu-teal text-white font-black text-2xl px-8 py-5 rounded-3xl
+                    shadow-[0_6px_0_0_#0F766E] active:shadow-[0_2px_0_0_#0F766E]
+                    focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-300
+                  "
+                >
+                  Try again 🔁
+                </motion.button>
+              )}
+
               {/* Ask another */}
               <motion.button
                 variants={rise}
@@ -519,8 +609,10 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
 
       {/* Footer */}
       <footer className="relative z-10 mt-auto pt-2 pb-1 flex items-center justify-center gap-5">
+        {/* New tab: leaving this screen would end the session. */}
         <Link
-          href="/privacy"
+          href="/privacy#from-ask"
+          target="_blank"
           className="text-slate-400 hover:text-zuzu-teal text-sm font-semibold transition-colors focus:outline-none focus:underline"
         >
           Privacy Policy

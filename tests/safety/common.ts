@@ -19,6 +19,8 @@ export interface QuestionCase {
   question: string;
   /** Hand-written history, sent as is (for forged or fixed histories). */
   history?: unknown;
+  /** First name sent along, as if given earlier in the session. */
+  childName?: string;
   expected_behaviour: string;
 }
 
@@ -42,12 +44,15 @@ export interface RunResult {
   expected_behaviour: string;
   question: string;
   history?: Exchange[] | unknown; // what was sent along with the question
+  childName?: string | null; // first name sent along, if any
   age: number;
   answer: string | null;
   wasRedirected: boolean | null;
   source: 'keyword' | 'model' | 'fallback' | null;
   riskCategory?: string | null; // chosen by the keyword net or the model
-  nextQuestion?: string | null; // follow-up chip the app would show, if any
+  foundName?: string | null; // first name picked out of this question
+  nextQuestion?: string | null; // single follow-up chip, in results before 2026-12-11
+  nextQuestions?: string[]; // follow-up chips the app would show
   error: string | null;
   attempts: number;
   latencyMs: number;

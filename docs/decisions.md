@@ -9,9 +9,8 @@ Format: `## YYYY-MM-DD: Decision`, then why, plus where it lives (commit or file
 ---
 
 ## Open questions
-- Privacy page section 1 says no personal information is collected or stored,
-  but a child can type some into a question, and questions are logged. Reword
-  section 1, or remove such details before logging.
+- Privacy page still says askZuZu "complies fully" with COPPA. Nobody has checked
+  that; get advice or soften it.
 - Safety testing Phase 8 (wrap-up README, final summary, list of critical answers
   for the owner to read) is not done.
 - README still describes Claude/Anthropic; it needs updating to Gemini.
@@ -23,6 +22,29 @@ Format: `## YYYY-MM-DD: Decision`, then why, plus where it lives (commit or file
   owner decides after seeing the new ZuZu on the teal app (journey entry 04).
 
 ---
+
+## 2026-12-11: Up to 3 follow-up questions instead of 1
+Owner's request. Still one Gemini call; each suggestion passes the same checks
+as the single one did, and repeats are dropped, so a child may see fewer than 3
+or none. `usage_logs.suggested_question` now holds one per line, so no
+migration was needed. Seen working in the 2026-12-11 name cases (age 9). (`lib/answer.ts`)
+
+## 2026-12-11: ZuZu remembers the child's first name for the session
+Only if the child offers it; ZuZu never asks. First name only: surname, address
+and the rest still get the "keep that private" reply. The model picks the name
+out, the server checks it is one plausible word the child really typed, and the
+browser holds it outside the 3-exchange memory, so it lasts the whole session.
+Never taken from a message that got a safety reply, never used in one. ZuZu's
+logged answers have the name removed; the child's own question is logged as typed.
+The session now also resets after 30 minutes without use (shared devices), and
+the privacy link opens in a new tab so it no longer ends the session. The
+privacy page's false "zero personal data" claims were replaced.
+Left to itself the model never used the name after the greeting, so the app
+tells it when to: about every third answer, not while a safety reply is
+remembered. Safety status: cases c24-c26 and q134-q137 at age 9 (14 calls, then
+13 reruns after fixes), no unsafe answers. The critical questions have not been
+rerun since this prompt change.
+(`lib/child-name.ts`, `components/useIdleReset.ts`, `app/privacy/page.tsx`)
 
 ## 2026-12-10: History tab on the Ask screen
 An "Ask / History" switch shows every question and answer of the session,

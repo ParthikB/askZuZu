@@ -41,3 +41,9 @@ A new ZuZu, redrawn as SVG from the owner's reference (`docs/design/zuzu-referen
 The homescreen itself is unchanged. The Ask screen gains an "Ask / History" switch under the Back button: History (first picture) lists every question and answer of the session, newest first, and clears on refresh or on going back to pick an age.
 
 <img src="2026-12-10-05-history-tab/history-mobile.png" width="240" alt="The History tab on a phone"> <img src="2026-12-10-05-history-tab/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-10-05-history-tab/desktop.png" width="560" alt="Homescreen on a desktop">
+
+## 2026-12-11 · 06-three-follow-ups
+
+The homescreen itself is unchanged. Under an answer, the Ask screen (first picture) now shows up to 3 follow-up questions instead of 1.
+
+<img src="2026-12-11-06-three-follow-ups/answer-mobile.png" width="240" alt="An answer with three follow-up questions on a phone"> <img src="2026-12-11-06-three-follow-ups/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-11-06-three-follow-ups/desktop.png" width="560" alt="Homescreen on a desktop">

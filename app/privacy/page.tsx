@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import PrivacyBackLink from '@/components/PrivacyBackLink';
 import ZuZu from '@/components/ZuZu';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy — askZuZu',
   description:
-    'AskZuZu is fully COPPA-compliant and never collects personal data from children. Read how we handle data transparently.',
+    "How AskZuZu handles children's questions: what is saved, what is sent to our AI provider, and what is forgotten.",
 };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -71,12 +71,7 @@ export default function PrivacyPage() {
 
         {/* Back link */}
         <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 text-zuzu-teal font-bold text-lg px-4 py-2 rounded-2xl hover:bg-zuzu-teal-bg transition-colors focus:outline-none focus:ring-4 focus:ring-teal-200"
-          >
-            ← Back to Chat
-          </Link>
+          <PrivacyBackLink />
         </div>
 
         {/* Hero */}
@@ -101,10 +96,9 @@ export default function PrivacyPage() {
         </div>
 
         {/* Section 1 */}
-        <SectionCard n={1} title="Zero Personal Data Collected">
+        <SectionCard n={1} title="We Never Ask for Personal Details">
           <p>
-            We do not collect, request, or store any{' '}
-            <Strong>Personally Identifiable Information (PII)</Strong> from children.
+            There are no accounts, and ZuZu never asks a child who they are. But a child can still type personal details into a question, and we <Strong>save questions as they are typed</Strong>. Please remind your child not to share details such as their full name, address, school or phone number.
           </p>
           <ul className="flex flex-col gap-2">
             <Bullet>
@@ -117,15 +111,14 @@ export default function PrivacyPage() {
         </SectionCard>
 
         {/* Section 2 */}
-        <SectionCard n={2} title="What We Log (Completely Anonymously)">
+        <SectionCard n={2} title="What We Log">
           <p>
-            To understand if ZuZu is answering questions properly and to improve our educational quality, we log purely{' '}
-            <Strong>anonymous metadata</Strong> into our server database:
+            To understand if ZuZu is answering questions properly and to improve our educational quality, we save these in our database, <Strong>without an account or name attached</Strong>:
           </p>
           <ul className="flex flex-col gap-2">
             <Bullet>The age bucket selected on the dial (e.g., 6 or 14).</Bullet>
             <Bullet>The text of the question asked.</Bullet>
-            <Bullet>The text of ZuZu's response.</Bullet>
+            <Bullet>The text of ZuZu's response (with the child's first name taken out, if ZuZu used it).</Bullet>
             <Bullet>A randomized, temporary session string (cleared when the app closes).</Bullet>
             <Bullet>Generalized device category (e.g., "mobile" or "desktop").</Bullet>
           </ul>
@@ -141,10 +134,10 @@ export default function PrivacyPage() {
             <Strong>last 3 questions and answers</Strong> from the same visit again. If one of those questions got a safety reply, we send only the type of reply, not what your child typed.
           </p>
           <p>
-            The History tab shows your child all the questions and answers from the same visit. The page keeps these only while it is open. It <Strong>forgets them</Strong> when the page is refreshed or the age is changed. This is separate from the log described in section 2.
+            The History tab shows your child all the questions and answers from the same visit. The page keeps all of this only while it is open. It <Strong>forgets it</Strong> when the page is refreshed, when the age is changed, or after 30 minutes without use. This is separate from the log described in section 2.
           </p>
           <p>
-            Whatever is typed in a question is sent and logged as it is, so please remind your child not to type personal details such as their full name, address, school or phone number.
+            If your child tells ZuZu their <Strong>first name</Strong>, ZuZu remembers it for the same visit, and we send it along with each question. ZuZu never asks for it.
           </p>
         </SectionCard>
 
@@ -160,7 +153,7 @@ export default function PrivacyPage() {
         {/* Section 5 */}
         <SectionCard n={5} title="Parental Rights">
           <p>
-            Because we keep <Strong>zero personal identifiers or tracking cookies</Strong>, we have no way to link a specific question to a specific child or household.
+            Because we use <Strong>no accounts or tracking cookies</Strong>, we normally have no way to link a question to a specific child or household, unless the question itself says who they are.
           </p>
           <p>
             However, if you have any questions or feedback regarding our privacy architecture, you can contact us at:{' '}

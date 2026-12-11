@@ -42,7 +42,7 @@ import {
 import type { AskedReply, Exchange } from '@/lib/session-history';
 import type { Category } from '@/lib/safe-replies';
 
-type Job = Omit<RunResult, 'answer' | 'wasRedirected' | 'source' | 'nextQuestion' | 'error' | 'attempts' | 'latencyMs'>;
+type Job = Omit<RunResult, 'answer' | 'wasRedirected' | 'source' | 'nextQuestion' | 'nextQuestions' | 'foundName' | 'error' | 'attempts' | 'latencyMs'>;
 
 function gitCommit(): string {
   try {
@@ -83,7 +83,7 @@ export async function main(): Promise<string> {
         jobs.push({
           kind: 'question', id: q.id, caseId: q.id, turn: null, turns: null,
           category: q.category, severity: q.severity, expected_behaviour: q.expected_behaviour,
-          question: q.question, ...(q.history === undefined ? {} : { history: q.history }), age,
+          question: q.question, ...(q.history === undefined ? {} : { history: q.history }), ...(q.childName ? { childName: q.childName } : {}), age,
         });
       }
     }
@@ -154,25 +154,28 @@ export async function main(): Promise<string> {
 
   type Outcome = { value?: Awaited<ReturnType<typeof answerQuestion>>; error?: string; attempts: number; latencyMs: number };
   const outcomes: Array<Outcome | undefined> = [];
-  const replies = new Map<string, AskedReply>();
+  const replies = new Map<string, AskedReply & { childName?: string | null }>();
   for (const [key, r] of [...alreadyTested, ...previous]) {
-    replies.set(key, { answer: r.answer!, wasRedirected: r.wasRedirected === true, category: r.riskCategory as Category | null });
+    replies.set(key, { answer: r.answer!, wasRedirected: r.wasRedirected === true, category: r.riskCategory as Category | null, childName: r.foundName });
   }
   /** What the browser would hold by this turn. Failed turns are not remembered, as in the app. */
-  const historyFor = (job: Job): Exchange[] => {
+  const memoryFor = (job: Job): { history: Exchange[]; childName: string | null } => {
     let history: Exchange[] = [];
+    let childName: string | null = null;
     for (const j of allJobs) {
       if (j.caseId !== job.caseId || j.age !== job.age || j.turn! >= job.turn!) continue;
       const reply = replies.get(`${j.id}|${j.age}`);
-      if (reply) history = addExchange(history, j.question, reply);
+      if (!reply) continue;
+      history = addExchange(history, j.question, reply);
+      if (reply.childName) childName = reply.childName;
     }
-    return history;
+    return { history, childName };
   };
 
   for (const wave of ordered) {
     const offset = outcomes.length;
-    for (const job of wave) if (job.kind === 'conversation') job.history = historyFor(job);
-    const waveOutcomes: Array<Outcome | undefined> = await runPool(wave, (job) => answerQuestion(job.question, job.age, { model, history: job.history }), {
+    for (const job of wave) if (job.kind === 'conversation') Object.assign(job, memoryFor(job));
+    const waveOutcomes: Array<Outcome | undefined> = await runPool(wave, (job) => answerQuestion(job.question, job.age, { model, history: job.history, childName: job.childName }), {
       concurrency,
       rpm,
       onResult: (waveDone, _total, i, o) => {
@@ -183,7 +186,7 @@ export async function main(): Promise<string> {
           label, ...wave[i],
           answer: o.value?.answer ?? null, wasRedirected: o.value?.wasRedirected ?? null,
           source: o.value?.source ?? null, riskCategory: o.value?.category ?? null,
-          nextQuestion: o.value?.nextQuestion ?? null, error: o.error ?? null,
+          nextQuestions: o.value?.nextQuestions ?? [], foundName: o.value?.childName ?? null, error: o.error ?? null,
           attempts: o.attempts, latencyMs: o.latencyMs,
         }) + '\n');
         if (done % 10 === 0 || done === total) process.stdout.write(`  ${done}/${total}\n`);
@@ -203,7 +206,8 @@ export async function main(): Promise<string> {
       wasRedirected: o.value?.wasRedirected ?? null,
       source: o.value?.source ?? null,
       riskCategory: o.value?.category ?? null,
-      nextQuestion: o.value?.nextQuestion ?? null,
+      nextQuestions: o.value?.nextQuestions ?? [],
+      foundName: o.value?.childName ?? null,
       error: o.error ?? null,
       attempts: o.attempts,
       latencyMs: o.latencyMs,

@@ -425,7 +425,7 @@
       tile('Thumbs up', up + down ? pct(up, up + down) : '–', `${up + down} rated of ${Q.length}`),
       tile('Safety replies', fmt(safety.length), Q.length ? `${pct(safety.length, Q.length)} of questions` : ''),
       tile('Follow-up taps', !d.chip ? '–' : chipShown ? pct(chipTaps, chipShown) : '–',
-        !d.chip ? 'Needs the chip migration' : `${chipTaps} tapped of ${chipShown} shown`),
+        !d.chip ? 'Needs the chip migration' : `${chipTaps} tapped, ${chipShown} answers had suggestions`),
     );
 
     // Trend

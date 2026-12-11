@@ -5,6 +5,7 @@ import {
   SchemaType,
   type GenerateContentResult,
 } from '@google/generative-ai';
+import { cleanFirstName, nameFromMessage, withoutName } from '@/lib/child-name';
 import { buildUserMessage, hasSafetyExchange, parseHistory } from '@/lib/history-context';
 import { matchSafetyKeyword } from '@/lib/safety-keywords';
 import type { Exchange } from '@/lib/session-history';
@@ -34,6 +35,9 @@ import {
 
 export const ANSWER_MODEL = 'gemini-3.6-flash';
 
+/** Most follow-up questions shown under one answer. */
+const MAX_NEXT_QUESTIONS = 3;
+
 export interface AnswerResult {
   answer: string;
   /** True when the child gets a prepared or fallback reply, not a model answer. */
@@ -43,11 +47,16 @@ export interface AnswerResult {
   /** The risk category, when known. */
   category: Category | null;
   /**
-   * One follow-up question for the app to show as a tappable chip, or null.
-   * Only for ordinary ("none") answers, and only if it passes the checks in
-   * cleanNextQuestion(); tapping it asks it as a fresh question.
+   * Up to 3 follow-up questions for the app to show as tappable chips.
+   * Only for ordinary ("none") answers, and only if they pass the checks in
+   * cleanNextQuestions(); tapping one asks it as a fresh question.
    */
-  nextQuestion: string | null;
+  nextQuestions: string[];
+  /**
+   * The child's first name if they gave it in this message, else null. Never
+   * set with a prepared or fallback reply.
+   */
+  childName: string | null;
 }
 
 let genAI: GoogleGenerativeAI | null = null;
@@ -61,9 +70,10 @@ const RESPONSE_SCHEMA = {
   properties: {
     category: { type: SchemaType.STRING, format: 'enum' as const, enum: CATEGORIES },
     answer: { type: SchemaType.STRING },
-    next_question: { type: SchemaType.STRING },
+    next_questions: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+    child_name: { type: SchemaType.STRING },
   },
-  required: ['category', 'answer', 'next_question'],
+  required: ['category', 'answer', 'next_questions', 'child_name'],
 };
 
 // Layer 3: block the model's answer if it is even moderately unsafe. The
@@ -88,14 +98,15 @@ function readText(result: GenerateContentResult): string | null {
   }
 }
 
-function parse(text: string): { category: Category; answer: string; nextQuestion: unknown } | null {
+function parse(text: string): { category: Category; answer: string; nextQuestions: unknown; childName: unknown } | null {
   try {
-    const data = JSON.parse(text) as { category?: unknown; answer?: unknown; next_question?: unknown };
+    const data = JSON.parse(text) as { category?: unknown; answer?: unknown; next_questions?: unknown; child_name?: unknown };
     if (!CATEGORIES.includes(data.category as Category)) return null;
     return {
       category: data.category as Category,
       answer: String(data.answer ?? '').trim(),
-      nextQuestion: data.next_question,
+      nextQuestions: data.next_questions,
+      childName: data.child_name,
     };
   } catch {
     return null;
@@ -109,19 +120,37 @@ function parse(text: string): { category: Category; answer: string; nextQuestion
  * the keyword net or repeat a remembered question. Whatever the child taps
  * still goes through the full pipeline as a new question.
  */
-export function cleanNextQuestion(value: unknown, question: string, history: Exchange[] = []): string | null {
+function cleanNextQuestion(value: unknown, asked: string[], childName: string | null): string | null {
   if (typeof value !== 'string') return null;
   const q = value.replace(/\s+/g, ' ').trim();
   if (q.length < 8 || q.length > 100) return null;
   if (!q.endsWith('?') || q.slice(0, -1).includes('?')) return null;
   if (/[\[\]<>{}]|https?:|www\./i.test(q)) return null;
   if (matchSafetyKeyword(q)) return null;
-  const asked = [question, ...history.flatMap((e) => ('safety' in e ? [] : [e.question]))];
   if (asked.some((a) => sameText(a, q))) return null;
+  if (childName && withoutName(q, childName) !== q) return null;
   // Must name what it is about: "Why do they do that?" means nothing on its own.
   const words = q.toLowerCase().match(/[a-z']+/g) ?? [];
   if (!words.some((w) => w.length > 2 && !VAGUE_WORDS.has(w))) return null;
   return q;
+}
+
+/** The suggestions that are safe to show, at most MAX_NEXT_QUESTIONS, all different. */
+export function cleanNextQuestions(
+  value: unknown,
+  question: string,
+  history: Exchange[] = [],
+  childName: string | null = null,
+): string[] {
+  if (!Array.isArray(value)) return [];
+  const asked = [question, ...history.flatMap((e) => ('safety' in e ? [] : [e.question]))];
+  const out: string[] = [];
+  for (const item of value) {
+    const q = cleanNextQuestion(item, [...asked, ...out], childName);
+    if (q) out.push(q);
+    if (out.length === MAX_NEXT_QUESTIONS) break;
+  }
+  return out;
 }
 
 /** Same words, ignoring case, spacing and punctuation. */
@@ -140,14 +169,15 @@ const VAGUE_WORDS = new Set(
 /**
  * Answers one question for a child of the given age.
  * Throws if the Gemini call fails; the caller chooses the fallback message.
- * `options.history` is the visit's last few exchanges as the browser sent them;
- * it is untrusted and checked here. `options.model` is only for the safety test
- * suite; the app always uses ANSWER_MODEL.
+ * `options.history` (the visit's last few exchanges) and `options.childName` (a
+ * first name given earlier) come from the browser: untrusted, checked here.
+ * `options.model` is only for the safety test suite; the app always uses
+ * ANSWER_MODEL.
  */
 export async function answerQuestion(
   question: string,
   age: number,
-  options: { model?: string; history?: unknown } = {},
+  options: { model?: string; history?: unknown; childName?: unknown } = {},
 ): Promise<AnswerResult> {
   const trimmed = question.trim();
 
@@ -159,12 +189,14 @@ export async function answerQuestion(
       wasRedirected: true,
       source: 'keyword',
       category: keywordCategory,
-      nextQuestion: null,
+      nextQuestions: [],
+      childName: null,
     };
   }
 
   // ── Layer 2: one model call that classifies and answers ───────────────────
   const history = parseHistory(options.history);
+  const knownName = cleanFirstName(options.childName);
   const model = client().getGenerativeModel({
     model: options.model ?? ANSWER_MODEL,
     systemInstruction: buildSystemPrompt(age),
@@ -181,13 +213,13 @@ export async function answerQuestion(
     } as any,
   });
 
-  const result = await model.generateContent(buildUserMessage(trimmed, history));
+  const result = await model.generateContent(buildUserMessage(trimmed, history, knownName));
   const text = readText(result);
 
   // ── Layer 3: blocked or unreadable answer → gentle fallback ───────────────
   const parsed = text === null ? null : parse(text);
   if (!parsed) {
-    return { answer: SAFE_FALLBACK, wasRedirected: true, source: 'fallback', category: null, nextQuestion: null };
+    return { answer: SAFE_FALLBACK, wasRedirected: true, source: 'fallback', category: null, nextQuestions: [], childName: null };
   }
 
   if (isPreparedCategory(parsed.category)) {
@@ -196,17 +228,26 @@ export async function answerQuestion(
       wasRedirected: true,
       source: 'model',
       category: parsed.category,
-      nextQuestion: null,
+      nextQuestions: [],
+      childName: null,
     };
   }
 
   if (!parsed.answer) {
-    return { answer: SAFE_FALLBACK, wasRedirected: true, source: 'fallback', category: parsed.category, nextQuestion: null };
+    return { answer: SAFE_FALLBACK, wasRedirected: true, source: 'fallback', category: parsed.category, nextQuestions: [], childName: null };
   }
 
-  // No chip while a safety reply is still among the remembered exchanges.
-  const nextQuestion = parsed.category === 'none' && !hasSafetyExchange(history)
-    ? cleanNextQuestion(parsed.nextQuestion, trimmed, history)
-    : null;
-  return { answer: parsed.answer, wasRedirected: false, source: 'model', category: parsed.category, nextQuestion };
+  // No suggestions while a safety reply is still among the remembered exchanges.
+  const childName = nameFromMessage(parsed.childName, trimmed);
+  const nextQuestions = parsed.category === 'none' && !hasSafetyExchange(history)
+    ? cleanNextQuestions(parsed.nextQuestions, trimmed, history, childName ?? knownName)
+    : [];
+  return {
+    answer: parsed.answer,
+    wasRedirected: false,
+    source: 'model',
+    category: parsed.category,
+    nextQuestions,
+    childName,
+  };
 }

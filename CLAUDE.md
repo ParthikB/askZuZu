@@ -40,7 +40,7 @@ Optional: `ANALYTICS_DATABASE_URL` (read-only role). Never print or commit their
    input validation, then `answerQuestion()`, then logging via `lib/db.ts`.
 3. `lib/answer.ts` is the shared pipeline (the route and the safety runner both use it; no logging inside):
    - **Keyword net**: `lib/safety-keywords.ts`, whole-word matches → prepared reply, no model call
-   - **Model**: one Gemini call returns JSON `{category, answer}`. The prompt is in `lib/system-prompt.ts`
+   - **Model**: one Gemini call returns JSON `{category, answer, next_questions, child_name}` (up to 3 follow-up chips). The prompt is in `lib/system-prompt.ts`
      (age tiers 6–8, 9–11, 12–15).
      Categories `self_harm, unsafe, emergency, worried_about_someone, refuse` →
      hand-written reply from `lib/safe-replies.ts`; `sensitive, none` → model's answer.
@@ -48,7 +48,8 @@ Optional: `ANALYTICS_DATABASE_URL` (read-only role). Never print or commit their
    - **Short memory**: the browser keeps the last 3 exchanges in memory (`lib/session-history.ts`) and
      sends them with each question. The server treats them as untrusted (`lib/history-context.ts`) and
      passes them to the model as labelled data in the user message. After a safety reply only the
-     category is kept. Never logged; cleared on refresh or when picking an age.
+     category is kept. A first name the child offers is kept the same way for the whole session
+     (`lib/child-name.ts`). Never logged; cleared on refresh, when picking an age, or after 30 idle minutes.
 4. `components/AnnotatedAnswer.tsx` renders `[word](definition)` as tappable vocabulary badges.
 
 Other features: Mystery Question (`lib/mystery-questions.ts`), thumbs up/down with
