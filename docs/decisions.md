@@ -72,7 +72,8 @@ analytics branch, which would drift from main. (Rule in `CLAUDE.md`)
 
 ## 2026-12-10: History tab on the Ask screen
 An "Ask / History" switch shows every question and answer of the session,
-newest first. Held in the browser's memory only, and reset with the session
+newest first. Only the questions show; tapping one opens or closes its
+answer (changed 2026-12-11, full answers took too much scrolling). Held in the browser's memory only, and reset with the session
 (refresh, or going back to pick an age). It lists everything, not just the 3
 exchanges sent to Gemini. Errors and rate-limit messages are left out. Safety
 replies, and what the child typed to get them, are listed too. (`components/SessionHistory.tsx`)
