@@ -1,5 +1,4 @@
 import { neon } from '@neondatabase/serverless';
-import type { BrowserReason, FailureOutcome, ServerReason } from '@/lib/call-failures';
 
 // null when DATABASE_URL is not configured — all logging calls are silently skipped.
 // This keeps the app functional even without a database connection.
@@ -18,7 +17,7 @@ interface LogUsageParams {
   isInternal: boolean;
   /** True when the child tapped the suggested follow-up chip instead of typing. */
   fromChip: boolean;
-  /** The follow-up chip shown under this answer, or null when none was shown. */
+  /** The follow-up chips shown under this answer; saved one per line. */
   suggestedQuestions: string[];
 }
 
@@ -44,48 +43,6 @@ export async function logUsage(params: LogUsageParams): Promise<number | null> {
   } catch (err) {
     console.error('DB logUsage error:', err);
     return null;
-  }
-}
-
-interface FailedQuestion {
-  sessionToken: string;
-  userAge: number;
-  deviceType: DeviceType;
-  childQuestion: string;
-  isInternal: boolean;
-  /** True when the child had tapped "Try again" after an earlier failure. */
-  afterTryAgain: boolean;
-}
-
-interface FailedCall {
-  reason: ServerReason | BrowserReason;
-  detail: string;
-  durationMs: number;
-  /** 1 for the first call, 2 for the automatic retry. */
-  attempt: number;
-  outcome: FailureOutcome;
-}
-
-/**
- * Inserts one failed_calls row per failed call for a question. agoMs is how
- * long ago it failed, for reports the browser had to hold back.
- */
-export async function logFailedCalls(question: FailedQuestion, calls: FailedCall[], agoMs = 0): Promise<void> {
-  if (!sql) return;
-  try {
-    for (const call of calls) {
-      await sql`
-        INSERT INTO failed_calls
-          (timestamp, session_token, user_age, device_type, child_question, is_internal, after_try_again,
-           attempt, reason, detail, duration_ms, outcome)
-        VALUES
-          (${new Date(Date.now() - agoMs).toISOString()}, ${question.sessionToken}, ${question.userAge},
-           ${question.deviceType}, ${question.childQuestion}, ${question.isInternal}, ${question.afterTryAgain},
-           ${call.attempt}, ${call.reason}, ${call.detail}, ${call.durationMs}, ${call.outcome})
-      `;
-    }
-  } catch (err) {
-    console.error('DB logFailedCalls error:', err);
   }
 }
 
