@@ -47,3 +47,11 @@ The homescreen itself is unchanged. The Ask screen gains an "Ask / History" swit
 The homescreen itself is unchanged. Under an answer, the Ask screen (first picture) now shows up to 3 follow-up questions instead of 1.
 
 <img src="2026-12-11-06-three-follow-ups/answer-mobile.png" width="240" alt="An answer with three follow-up questions on a phone"> <img src="2026-12-11-06-three-follow-ups/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-11-06-three-follow-ups/desktop.png" width="560" alt="Homescreen on a desktop">
+
+## 2026-12-11 · 07-formatted-answers
+
+The homescreen itself is unchanged. Answers (first picture) are no longer one block of text: the answer comes first, then short bullets with bold key words where there is a list. Sad topics and the safety replies stay plain.
+
+<img src="2026-12-11-07-formatted-answers/answers-mobile.png" width="720" alt="Three formatted answers on a phone">
+
+<img src="2026-12-11-07-formatted-answers/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-11-07-formatted-answers/desktop.png" width="560" alt="Homescreen on a desktop">

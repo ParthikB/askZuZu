@@ -23,6 +23,20 @@ Format: `## YYYY-MM-DD: Decision`, then why, plus where it lives (commit or file
 
 ---
 
+## 2026-12-11: Answers are formatted, not one block of text
+The owner found answers correct but tiring to look at. ZuZu's instructions had
+banned bullets and bold; now:
+- The first line is the answer. Bullets only when there are matching points
+  (reasons, differences, steps), 2 to 4 of them. Bold for a few key words and numbers.
+- Simple questions stay a line or two, with no bullets. Maths gets a small worked example.
+- Ages 6 to 8 get each sentence on its own line, no bullets.
+- Sad and sensitive answers are plain, gentle paragraphs: a list feels cold there.
+  The code strips bullets and bold from them even if the model adds some.
+- The prepared safety replies are unchanged.
+- The name instruction no longer has an example sentence: ZuZu was copying
+  "You know what, ..." word for word.
+(`lib/answer-format.ts`, `components/AnnotatedAnswer.tsx`, `lib/system-prompt.ts`, `lib/answer.ts`)
+
 ## 2026-12-11: One automatic retry, one "Try again", and failed calls are logged
 On 2026-12-10 around 8 pm the owner kept getting the "nap" message while testing.
 Most likely Gemini was overloaded, but it couldn't be proven: failures were not

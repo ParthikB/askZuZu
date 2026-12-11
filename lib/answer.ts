@@ -5,6 +5,7 @@ import {
   SchemaType,
   type GenerateContentResult,
 } from '@google/generative-ai';
+import { withoutLayout } from '@/lib/answer-format';
 import { cleanFirstName, nameFromMessage, withoutName } from '@/lib/child-name';
 import { buildUserMessage, hasSafetyExchange, parseHistory } from '@/lib/history-context';
 import { matchSafetyKeyword } from '@/lib/safety-keywords';
@@ -243,7 +244,7 @@ export async function answerQuestion(
     ? cleanNextQuestions(parsed.nextQuestions, trimmed, history, childName ?? knownName)
     : [];
   return {
-    answer: parsed.answer,
+    answer: parsed.category === 'sensitive' ? withoutLayout(parsed.answer) : parsed.answer,
     wasRedirected: false,
     source: 'model',
     category: parsed.category,

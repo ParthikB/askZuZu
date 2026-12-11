@@ -51,7 +51,8 @@ Optional: `ANALYTICS_DATABASE_URL` (read-only role). Never print or commit their
      passes them to the model as labelled data in the user message. After a safety reply only the
      category is kept. A first name the child offers is kept the same way for the whole session
      (`lib/child-name.ts`). Never logged; cleared on refresh, when picking an age, or after 30 idle minutes.
-4. `components/AnnotatedAnswer.tsx` renders `[word](definition)` as tappable vocabulary badges.
+4. `components/AnnotatedAnswer.tsx` shows the answer: paragraphs, `- ` bullets and `**bold**`
+   (parsed by `lib/answer-format.ts`), and `[word](definition)` as tappable vocabulary badges.
 
 Other features: Mystery Question (`lib/mystery-questions.ts`), thumbs up/down with
 reasons, parent feedback modal, `/privacy` page, logging endpoints under `app/api/log/*`.

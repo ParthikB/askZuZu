@@ -591,7 +591,7 @@
           el('td', {}, reply),
           el('td', { text: fbk }),
           el('td', { class: 'num', text: q.time_spent_seconds == null ? '–' : `${q.time_spent_seconds}s` }));
-        const ans = el('tr', { class: 'answer', hidden: '' }, el('td', { colspan: 7, class: 'qtext', text: (q.zuzu_response || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') }));
+        const ans = el('tr', { class: 'answer', hidden: '' }, el('td', { colspan: 7, class: 'qtext', style: 'white-space: pre-line', text: (q.zuzu_response || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '') }));
         const toggle = () => { ans.hidden = !ans.hidden; };
         row.addEventListener('click', toggle);
         row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });

@@ -1,30 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { parseAnswer, type Inline } from '@/lib/answer-format';
 
-// Matches [Word](definition) — the only custom markup ZuZu emits
-const ANNOTATION_RE = /\[([^\]]+)\]\(([^)]+)\)/g;
-
-interface TextSeg  { type: 'text'; content: string }
-interface WordSeg  { type: 'word'; word: string; def: string; index: number }
-type Segment = TextSeg | WordSeg;
-
-function parse(text: string): Segment[] {
-  const out: Segment[] = [];
-  let last = 0;
-  let wi   = 0;
-  let m: RegExpExecArray | null;
-
-  ANNOTATION_RE.lastIndex = 0;
-  while ((m = ANNOTATION_RE.exec(text)) !== null) {
-    if (m.index > last) out.push({ type: 'text', content: text.slice(last, m.index) });
-    out.push({ type: 'word', word: m[1], def: m[2], index: wi++ });
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) out.push({ type: 'text', content: text.slice(last) });
-  return out;
-}
-
+/** ZuZu's answer: paragraphs, bullets, bold key words and tappable vocabulary. */
 export default function AnnotatedAnswer({ text, logId }: { text: string; logId: number | null }) {
   const [active, setActive] = useState<number | null>(null);
 
@@ -36,12 +15,14 @@ export default function AnnotatedAnswer({ text, logId }: { text: string; logId: 
     return () => document.removeEventListener('click', close);
   }, [active]);
 
-  const segments = parse(text);
-
-  return (
-    <p className="text-slate-700 text-xl font-semibold leading-relaxed">
+  const renderInline = (segments: Inline[]) => (
+    <>
       {segments.map((seg, i) => {
-        if (seg.type === 'text') return <span key={i}>{seg.content}</span>;
+        if (seg.type === 'text') {
+          return seg.bold
+            ? <strong key={i} className="font-extrabold text-zuzu-teal-dark">{seg.content}</strong>
+            : <span key={i}>{seg.content}</span>;
+        }
 
         const isOpen = active === seg.index;
 
@@ -113,6 +94,26 @@ export default function AnnotatedAnswer({ text, logId }: { text: string; logId: 
           </span>
         );
       })}
-    </p>
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-4 text-slate-700 text-xl font-semibold leading-relaxed">
+      {parseAnswer(text).map((block, i) => (
+        block.type === 'paragraph' ? (
+          <p key={i}>{renderInline(block.content)}</p>
+        ) : (
+          <ul key={i} className="flex flex-col gap-2.5">
+            {block.items.map((item, j) => (
+              <li key={j} className="flex gap-3">
+                {/* Centred on the first line of text */}
+                <span aria-hidden="true" className="mt-[0.6em] h-2.5 w-2.5 shrink-0 rounded-full bg-zuzu-amber" />
+                <span className="min-w-0">{renderInline(item)}</span>
+              </li>
+            ))}
+          </ul>
+        )
+      ))}
+    </div>
   );
 }
