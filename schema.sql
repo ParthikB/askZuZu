@@ -89,3 +89,20 @@ CREATE TABLE IF NOT EXISTS failed_calls (
   outcome         TEXT         NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_failed_calls_timestamp ON failed_calls (timestamp);
+
+-- First-visit intro (2026-12-12). Run before deploying the code that writes it.
+-- from_example marks a question asked by tapping an example question on the
+-- empty Ask screen. session_opens.session_token is the visit's random token
+-- (the same one saved with its questions), so the dashboard can show how many
+-- first visits ask at least one question; rows before this change have NULL.
+-- parents_page_opens has one row per open of the "For parents" link.
+ALTER TABLE usage_logs    ADD COLUMN IF NOT EXISTS from_example BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE session_opens ADD COLUMN IF NOT EXISTS session_token TEXT;
+CREATE TABLE IF NOT EXISTS parents_page_opens (
+  id             SERIAL      PRIMARY KEY,
+  timestamp      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  device_type    TEXT        NOT NULL,
+  is_first_visit BOOLEAN     NOT NULL,
+  is_internal    BOOLEAN     NOT NULL DEFAULT FALSE
+);
+CREATE INDEX IF NOT EXISTS idx_parents_page_opens_timestamp ON parents_page_opens (timestamp);

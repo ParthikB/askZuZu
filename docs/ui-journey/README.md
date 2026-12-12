@@ -55,3 +55,9 @@ The homescreen itself is unchanged. Answers (first picture) are no longer one bl
 <img src="2026-12-11-07-formatted-answers/answers-mobile.png" width="720" alt="Three formatted answers on a phone">
 
 <img src="2026-12-11-07-formatted-answers/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-11-07-formatted-answers/desktop.png" width="560" alt="Homescreen on a desktop">
+
+## 2026-12-12 · 08-first-visit-intro
+
+On a first visit, ZuZu greets the child in a speech bubble above it and hops hello (phone picture; the desktop one shows a returning visit, without the bubble). A small "For parents" link under "Let's go!" opens a sheet saying what askZuZu is, how answers are kept suitable, that ZuZu can make mistakes and what is stored (second picture). The empty Ask screen now offers 3 example questions for the child's age (third picture).
+
+<img src="2026-12-12-08-first-visit-intro/parents-mobile.png" width="240" alt="The For parents sheet on a phone"> <img src="2026-12-12-08-first-visit-intro/examples-mobile.png" width="240" alt="Example questions on the empty Ask screen"> <img src="2026-12-12-08-first-visit-intro/mobile.png" width="240" alt="Homescreen on a phone"> <img src="2026-12-12-08-first-visit-intro/desktop.png" width="560" alt="Homescreen on a desktop">

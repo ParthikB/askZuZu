@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import ZuZu, { ZuZuExpression } from './ZuZu';
-import { pickMysteryQuestion } from '@/lib/mystery-questions';
+import { pickExampleQuestions, pickMysteryQuestion } from '@/lib/mystery-questions';
 import type { BrowserReason } from '@/lib/call-failures';
 import { reportFailure, sendWaitingReports } from '@/lib/report-failure';
 import { addExchange, type AskedReply, type Exchange } from '@/lib/session-history';
@@ -34,7 +34,9 @@ interface AnswerResult extends AskedReply {
 }
 
 /** A question that failed; "Try again" asks it once more, only once. */
-interface FailedAsk { question: string; fromChip: boolean; }
+/** How a question was asked: typed (or Mystery), a follow-up chip, or an example question. */
+type AskVia = 'typed' | 'chip' | 'example';
+interface FailedAsk { question: string; via: AskVia; }
 
 const NAP_MESSAGE = 'ZuZu is taking a little nap right now — try again in a moment! 💤';
 const REST_MESSAGE = 'ZuZu needs a little rest right now. Please come back in a few minutes! 😴';
@@ -70,6 +72,10 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
   const [view, setView]       = useState<View>('ask');
   // Set while the "Try again" button is offered.
   const [failedAsk, setFailedAsk] = useState<FailedAsk | null>(null);
+  // Example questions for the empty Ask screen, picked once per session.
+  // One the child has asked is not offered again.
+  const [examples] = useState(() => pickExampleQuestions(age, 3));
+  const unasked = examples.filter((q) => !entries.some((e) => e.question === q));
   const answerRef = useRef<HTMLDivElement>(null);
   const inputRef  = useRef<HTMLInputElement>(null);
 
@@ -126,14 +132,20 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     if (screenState === 'loading') return;
     sendTimeSpent();
     setQuestion(next);
-    handleAsk(next, true);
+    handleAsk(next, 'chip');
+  }
+
+  function handleExample(q: string) {
+    if (screenState === 'loading') return;
+    setQuestion(q);
+    handleAsk(q, 'example');
   }
 
   function handleTryAgain() {
-    if (failedAsk) handleAsk(failedAsk.question, failedAsk.fromChip, true);
+    if (failedAsk) handleAsk(failedAsk.question, failedAsk.via, true);
   }
 
-  async function handleAsk(questionOverride?: string, fromChip = false, isTryAgain = false) {
+  async function handleAsk(questionOverride?: string, via: AskVia = 'typed', isTryAgain = false) {
     const trimmed = (questionOverride ?? question).trim();
     if (!trimmed || screenState === 'loading') return;
     setScreenState('loading');
@@ -149,7 +161,7 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
     // The first failure offers "Try again"; if that fails too, ZuZu rests.
     const showFailure = () => {
       setResult({ answer: isTryAgain ? REST_MESSAGE : NAP_MESSAGE, wasRedirected: false, logId: null });
-      setFailedAsk(isTryAgain ? null : { question: trimmed, fromChip });
+      setFailedAsk(isTryAgain ? null : { question: trimmed, via });
       setScreenState('error');
     };
 
@@ -160,7 +172,8 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          question: trimmed, age, sessionToken, isInternal, fromChip, isTryAgain,
+          question: trimmed, age, sessionToken, isInternal, isTryAgain,
+          fromChip: via === 'chip', fromExample: via === 'example',
           history: historyRef.current, childName: childNameRef.current,
         }),
         signal: controller.signal,
@@ -395,6 +408,32 @@ export default function AskScreen({ age, sessionToken, isInternal, onReset }: As
               >
                 Ask ZuZu! ✨
               </motion.button>
+
+              {/* Example questions: a way in for a child who doesn't know what to ask */}
+              {unasked.length > 0 && (
+                <div className="mt-3 flex flex-col gap-3">
+                  <p className="text-center text-slate-500 font-bold text-base">Or try one of these:</p>
+                  {unasked.map((q) => (
+                    <motion.button
+                      key={q}
+                      type="button"
+                      onClick={() => handleExample(q)}
+                      aria-label={`Ask ZuZu: ${q}`}
+                      whileHover={{ scale: 1.01 }}
+                      whileTap={tap}
+                      className="
+                        w-full flex items-center gap-3 text-left
+                        rounded-3xl bg-amber-100 shadow-[0_4px_0_0_#FDE68A]
+                        px-5 py-3 text-amber-900 font-bold text-lg
+                        focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-200
+                      "
+                    >
+                      <span className="text-2xl shrink-0" aria-hidden="true">💡</span>
+                      <span>{q}</span>
+                    </motion.button>
+                  ))}
+                </div>
+              )}
             </motion.div>
           ) : (
             // The child's question, as their speech bubble

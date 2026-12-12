@@ -54,7 +54,9 @@ Optional: `ANALYTICS_DATABASE_URL` (read-only role). Never print or commit their
 4. `components/AnnotatedAnswer.tsx` shows the answer: paragraphs, `- ` bullets and `**bold**`
    (parsed by `lib/answer-format.ts`), and `[word](definition)` as tappable vocabulary badges.
 
-Other features: Mystery Question (`lib/mystery-questions.ts`), thumbs up/down with
+Other features: Mystery Question and the example questions on the empty Ask screen (`lib/mystery-questions.ts`),
+a first-visit welcome bubble and a "For parents" sheet on the age screen (`components/ParentsInfo.tsx`; its claims must
+match the code), thumbs up/down with
 reasons, parent feedback modal, `/privacy` page, logging endpoints under `app/api/log/*`.
 Owner marker: `/?me=on` marks a browser so its visits are left out of analytics (`/?me=off` undoes it).
 

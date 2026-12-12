@@ -23,6 +23,27 @@ Format: `## YYYY-MM-DD: Decision`, then why, plus where it lives (commit or file
 
 ---
 
+## 2026-12-12: First-visit intro: show kids, tell parents
+A first-time visitor sees only ZuZu and "How old are you?", with nothing saying
+what askZuZu is. The owner doesn't yet know whether parents or kids usually
+arrive first, so the intro serves both, kids first, and never blocks the app
+(no intro screens to tap through before the first question):
+1. Example questions on the empty Ask screen, picked for the child's age from
+   the Mystery Question lists; tapping one asks it.
+2. A one-line welcome from ZuZu, on the first visit only (`zuzu_visited`).
+3. A small "For parents" link on the first screen to a short page: what it is,
+   how answers are kept suitable, that ZuZu can make mistakes, what is stored.
+   Every claim must match what the code does.
+Opens of the parents link are logged on first visits, to learn who arrives
+first. Success measure: the share of first-time visitors who ask at least one
+question. No safety files change.
+Built: the parents sheet's wording was approved by the owner and avoids the
+unchecked COPPA claim. Example taps are marked `from_example`; visits now carry
+their random token so first visits can be matched to questions; parents link
+opens go to `parents_page_opens`. (`components/AgePicker.tsx`,
+`components/ParentsInfo.tsx`, `components/AskScreen.tsx`, `app/api/log/parents`,
+`schema.sql`, `analytics/`)
+
 ## 2026-12-11: Answers are formatted, not one block of text
 The owner found answers correct but tiring to look at. ZuZu's instructions had
 banned bullets and bold; now:

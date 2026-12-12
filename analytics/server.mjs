@@ -83,15 +83,31 @@ async function failuresTableExists() {
   return hasFailures;
 }
 
+// The first-visit intro columns and table (2026-12-12) arrive with a
+// migration; checked until they exist, like failed_calls.
+let hasIntro = false;
+async function introReady() {
+  if (!hasIntro) {
+    const rows = await sql`SELECT
+        (SELECT count(*)::int FROM information_schema.columns WHERE table_schema = 'public'
+          AND ((table_name = 'usage_logs' AND column_name = 'from_example')
+            OR (table_name = 'session_opens' AND column_name = 'session_token'))) = 2
+        AND to_regclass('public.parents_page_opens') IS NOT NULL AS ok`;
+    hasIntro = rows[0].ok;
+  }
+  return hasIntro;
+}
+
 async function load(range, includeMine) {
   const since = RANGES[range] ?? RANGES['30d'];
   const marker = await markerExists();
   const notMine = marker && !includeMine ? 'AND NOT is_internal' : '';
   const chip = await chipColumnsExist();
   const failuresReady = await failuresTableExists();
-  const chipCols = chip ? ', from_chip, suggested_question' : '';
+  const intro = await introReady();
+  const chipCols = (chip ? ', from_chip, suggested_question' : '') + (intro ? ', from_example' : '');
   // One READ ONLY transaction: nothing here can write, whatever the role allows.
-  const [questions, visits, firstVisits, feedback, failures] = await sql.transaction(
+  const [questions, visits, firstVisits, feedback, failures, parentsOpens] = await sql.transaction(
     [
       sql.query(
         `SELECT id, session_token, user_age, device_type, timestamp, child_question, zuzu_response,
@@ -101,7 +117,7 @@ async function load(range, includeMine) {
         [since],
       ),
       sql.query(
-        `SELECT timestamp, device_type, is_repeat FROM session_opens
+        `SELECT timestamp, device_type, is_repeat${intro ? ', session_token' : ''} FROM session_opens
           WHERE timestamp > now() - $1::interval ${notMine} ORDER BY timestamp LIMIT ${MAX_ROWS}`,
         [since],
       ),
@@ -121,11 +137,18 @@ async function load(range, includeMine) {
            FROM failed_calls WHERE timestamp > now() - $1::interval ${includeMine ? '' : 'AND NOT is_internal'}
           ORDER BY timestamp DESC, id DESC LIMIT ${MAX_ROWS}`,
         [since],
+      )] : [sql.query('SELECT 1 WHERE false')]),
+      ...(intro ? [sql.query(
+        `SELECT timestamp, device_type, is_first_visit FROM parents_page_opens
+          WHERE timestamp > now() - $1::interval ${includeMine ? '' : 'AND NOT is_internal'}
+          ORDER BY timestamp LIMIT ${MAX_ROWS}`,
+        [since],
       )] : []),
     ],
     { readOnly: true },
   );
-  return { range, includeMine, marker, chip, generatedAt: new Date().toISOString(), questions, visits, firstVisits, feedback, failures: failures ?? null };
+  return { range, includeMine, marker, chip, generatedAt: new Date().toISOString(), questions, visits, firstVisits, feedback,
+    failures: failuresReady ? failures : null, intro, parentsOpens: parentsOpens ?? null };
 }
 
 const page = () => readFileSync(join(HERE, 'index.html'));

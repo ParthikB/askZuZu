@@ -472,6 +472,14 @@
     // Follow-up chip: answers that showed one, and questions asked by tapping it.
     const chipShown = Q.filter((q) => q.suggested_question).length;
     const chipTaps = Q.filter((q) => q.from_chip).length;
+    // First-visit intro: example taps, first visits that asked something
+    // (visits logged with their token, from 2026-12-12), parents link opens.
+    const exampleTaps = Q.filter((q) => q.from_example).length;
+    const askedTokens = new Set(Q.map((q) => q.session_token));
+    const firstTracked = V.filter((v) => !v.is_repeat && v.session_token);
+    const firstAsked = firstTracked.filter((v) => askedTokens.has(v.session_token)).length;
+    const P = d.parentsOpens ?? [];
+    const pFirst = P.filter((p) => p.is_first_visit).length;
 
     $('kQuestions').textContent = fmt(Q.length);
     $('tiles').replaceChildren(
@@ -485,6 +493,12 @@
         !d.chip ? 'Needs the chip migration' : `${chipTaps} tapped, ${chipShown} answers had suggestions`),
       tile('Failed calls', d.failures ? fmt(d.failures.length) : '–',
         d.failures ? `${d.failures.filter((x) => x.outcome === 'shown').length} seen by a child` : 'Needs the failed_calls table'),
+      tile('First visits that ask', !d.intro ? '–' : firstTracked.length ? pct(firstAsked, firstTracked.length) : '–',
+        !d.intro ? 'Needs the intro migration' : `${firstAsked} of ${firstTracked.length} first visits asked a question`),
+      tile('Example taps', !d.intro ? '–' : fmt(exampleTaps),
+        !d.intro ? 'Needs the intro migration' : Q.length ? `${pct(exampleTaps, Q.length)} of questions` : 'No questions'),
+      tile('"For parents" opens', !d.intro ? '–' : fmt(P.length),
+        !d.intro ? 'Needs the intro migration' : `${pFirst} on a first visit, ${P.length - pFirst} returning`),
     );
 
     // Trend

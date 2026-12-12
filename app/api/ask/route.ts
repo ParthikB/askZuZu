@@ -83,7 +83,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
     );
   }
 
-  const { question, age, sessionToken, isInternal, fromChip, history, childName, isTryAgain } = body as Record<string, unknown>;
+  const { question, age, sessionToken, isInternal, fromChip, fromExample, history, childName, isTryAgain } = body as Record<string, unknown>;
 
   if (typeof question !== 'string' || question.trim().length === 0 || question.length > 500) {
     return NextResponse.json(
@@ -138,6 +138,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<AskRespon
       zuzuResponse: withoutName(answer, name),
       wasRedirected,
       fromChip: fromChip === true,
+      fromExample: fromExample === true,
       suggestedQuestions: nextQuestions,
     }),
     logFailures(),

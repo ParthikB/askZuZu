@@ -57,8 +57,21 @@ const QUESTIONS: Record<'young' | 'middle' | 'older', string[]> = {
   ],
 };
 
+function questionsFor(age: number): string[] {
+  return QUESTIONS[age <= 8 ? 'young' : age <= 11 ? 'middle' : 'older'];
+}
+
 export function pickMysteryQuestion(age: number): string {
-  const bucket = age <= 8 ? 'young' : age <= 11 ? 'middle' : 'older';
-  const qs = QUESTIONS[bucket];
+  const qs = questionsFor(age);
   return qs[Math.floor(Math.random() * qs.length)];
+}
+
+/** Different questions from the same age group, for the empty Ask screen. */
+export function pickExampleQuestions(age: number, count: number): string[] {
+  const qs = [...questionsFor(age)];
+  for (let i = qs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [qs[i], qs[j]] = [qs[j], qs[i]];
+  }
+  return qs.slice(0, count);
 }

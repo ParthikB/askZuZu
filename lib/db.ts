@@ -18,6 +18,8 @@ interface LogUsageParams {
   isInternal: boolean;
   /** True when the child tapped the suggested follow-up chip instead of typing. */
   fromChip: boolean;
+  /** True when the child tapped one of the example questions on the empty Ask screen. */
+  fromExample: boolean;
   /** The follow-up chips shown under this answer; saved one per line. */
   suggestedQuestions: string[];
 }
@@ -33,11 +35,11 @@ export async function logUsage(params: LogUsageParams): Promise<number | null> {
     const rows = await sql`
       INSERT INTO usage_logs
         (session_token, user_age, device_type, child_question, zuzu_response, was_redirected, is_internal,
-         from_chip, suggested_question)
+         from_chip, from_example, suggested_question)
       VALUES
         (${params.sessionToken}, ${params.userAge}, ${params.deviceType},
          ${params.childQuestion}, ${params.zuzuResponse}, ${params.wasRedirected}, ${params.isInternal},
-         ${params.fromChip}, ${params.suggestedQuestions.join('\n') || null})
+         ${params.fromChip}, ${params.fromExample}, ${params.suggestedQuestions.join('\n') || null})
       RETURNING id
     `;
     return (rows[0] as { id: number }).id;
@@ -161,12 +163,17 @@ export async function logWordClick(logId: number, word: string): Promise<void> {
 
 /**
  * Records every session open (new and repeat).
- * is_repeat = false on first visit, true on every return visit.
+ * is_repeat = false on first visit, true on every return visit. sessionToken is
+ * the visit's random token (also on its questions), so the dashboard can tell
+ * which visits asked something.
  */
-export async function logSessionOpen(deviceType: DeviceType, isRepeat: boolean, isInternal: boolean): Promise<void> {
+export async function logSessionOpen(
+  deviceType: DeviceType, isRepeat: boolean, isInternal: boolean, sessionToken: string | null,
+): Promise<void> {
   if (!sql) return;
   try {
-    await sql`INSERT INTO session_opens (device_type, is_repeat, is_internal) VALUES (${deviceType}, ${isRepeat}, ${isInternal})`;
+    await sql`INSERT INTO session_opens (device_type, is_repeat, is_internal, session_token)
+              VALUES (${deviceType}, ${isRepeat}, ${isInternal}, ${sessionToken})`;
   } catch (err) {
     console.error('DB logSessionOpen error:', err);
   }
@@ -183,6 +190,17 @@ export async function logUniqueOpen(deviceType: DeviceType, isInternal: boolean)
     await sql`INSERT INTO unique_opens (device_type, is_internal) VALUES (${deviceType}, ${isInternal})`;
   } catch (err) {
     console.error('DB logUniqueOpen error:', err);
+  }
+}
+
+/** Records an open of the "For parents" link on the age screen. No PII. */
+export async function logParentsPageOpen(deviceType: DeviceType, isFirstVisit: boolean, isInternal: boolean): Promise<void> {
+  if (!sql) return;
+  try {
+    await sql`INSERT INTO parents_page_opens (device_type, is_first_visit, is_internal)
+              VALUES (${deviceType}, ${isFirstVisit}, ${isInternal})`;
+  } catch (err) {
+    console.error('DB logParentsPageOpen error:', err);
   }
 }
 
