@@ -27,6 +27,9 @@ Format: `## YYYY-MM-DD: Decision`, then why, plus where it lives (commit or file
 At first it showed only on a browser's first visit, so returning children (and
 the owner) never saw it. Now it shows every time the age screen does: on page
 load, after Back, and after the 30-minute idle reset. It still needs no tap.
+Its words changed from "I love questions! Ask me anything about the world." to
+"I can answer your questions! First, tell me how old you are.", so it points the
+child to the age picker below instead of inviting a question they can't ask yet.
 (`components/AgePicker.tsx`)
 
 ## 2026-12-12: First-visit intro: show kids, tell parents

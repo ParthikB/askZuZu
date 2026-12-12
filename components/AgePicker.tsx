@@ -81,7 +81,7 @@ export default function AgePicker({ onAgeSelected, isFirstVisit, isInternal }: A
           className="relative max-w-xs rounded-3xl bg-white px-5 py-3 [@media(max-height:700px)]:py-2 text-center shadow-[0_4px_0_0_#CCFBF1]"
         >
           <p className="text-lg [@media(max-height:700px)]:text-base font-bold leading-snug text-slate-700">
-            I love questions! Ask me anything about the world.
+            I can answer your questions! First, tell me how old you are.
           </p>
           {/* Speech bubble tail, pointing down at ZuZu */}
           <span aria-hidden="true" className="absolute left-1/2 -bottom-2 h-4 w-4 -translate-x-1/2 rotate-45 bg-white" />
