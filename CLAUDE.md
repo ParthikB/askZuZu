@@ -55,7 +55,7 @@ Optional: `ANALYTICS_DATABASE_URL` (read-only role). Never print or commit their
    (parsed by `lib/answer-format.ts`), and `[word](definition)` as tappable vocabulary badges.
 
 Other features: Mystery Question and the example questions on the empty Ask screen (`lib/mystery-questions.ts`),
-a first-visit welcome bubble and a "For parents" sheet on the age screen (`components/ParentsInfo.tsx`; its claims must
+a welcome bubble at the start of each session and a "For parents" sheet on the age screen (`components/ParentsInfo.tsx`; its claims must
 match the code), thumbs up/down with
 reasons, parent feedback modal, `/privacy` page, logging endpoints under `app/api/log/*`.
 Owner marker: `/?me=on` marks a browser so its visits are left out of analytics (`/?me=off` undoes it).

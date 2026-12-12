@@ -16,7 +16,7 @@ export default function Home() {
   // clear it. Marked visits and questions are still logged, with
   // is_internal = true, so analytics can leave them out.
   const [isInternal, setIsInternal] = useState(false);
-  // No zuzu_visited yet when this page load began: ZuZu says hello.
+  // No zuzu_visited yet when this page load began (logged with "For parents" opens).
   const [isFirstVisit, setIsFirstVisit] = useState(false);
   // React runs effects twice in development; the visit must be read and logged once.
   const started = useRef(false);

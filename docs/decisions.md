@@ -23,6 +23,12 @@ Format: `## YYYY-MM-DD: Decision`, then why, plus where it lives (commit or file
 
 ---
 
+## 2026-12-12: The welcome bubble shows at the start of every session
+At first it showed only on a browser's first visit, so returning children (and
+the owner) never saw it. Now it shows every time the age screen does: on page
+load, after Back, and after the 30-minute idle reset. It still needs no tap.
+(`components/AgePicker.tsx`)
+
 ## 2026-12-12: First-visit intro: show kids, tell parents
 A first-time visitor sees only ZuZu and "How old are you?", with nothing saying
 what askZuZu is. The owner doesn't yet know whether parents or kids usually

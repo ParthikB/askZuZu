@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import ZuZu from './ZuZu';
 import ParentsInfo from './ParentsInfo';
 import ParentFeedbackModal from './ParentFeedbackModal';
 
 interface AgePickerProps {
   onAgeSelected: (age: number) => void;
-  /** First visit to the site: ZuZu greets the child in a speech bubble. */
+  /** First visit from this browser; only used to log "For parents" opens. */
   isFirstVisit: boolean;
   /** Owner's own browser (?me=on): logged but left out of analytics. */
   isInternal: boolean;
@@ -32,12 +32,13 @@ export default function AgePicker({ onAgeSelected, isFirstVisit, isInternal }: A
     }).catch(() => {});
   }
 
+  // Every time this screen appears a new session starts (page load, Back,
+  // 30 idle minutes), and ZuZu says hello again.
   useEffect(() => {
-    if (!isFirstVisit) return;
     const start = setTimeout(() => setHello(true), 500);
     const end = setTimeout(() => setHello(false), 1700);
     return () => { clearTimeout(start); clearTimeout(end); };
-  }, [isFirstVisit]);
+  }, []);
   const touchStartX = useRef<number | null>(null);
 
   function decrement() {
@@ -72,23 +73,19 @@ export default function AgePicker({ onAgeSelected, isFirstVisit, isInternal }: A
       {/* Tighter on short phones, so the welcome never pushes "Let's go" off screen */}
       <div className="flex-1 flex flex-col items-center justify-center gap-5 py-8 [@media(max-height:700px)]:gap-3 [@media(max-height:700px)]:py-3">
 
-        {/* Welcome, first visit only. Nothing to tap or close, so it never gets in the way. */}
-        <AnimatePresence>
-          {isFirstVisit && (
-            <motion.div
-              initial={{ opacity: 0, y: 8, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 22, delay: 0.4 }}
-              className="relative max-w-xs rounded-3xl bg-white px-5 py-3 [@media(max-height:700px)]:py-2 text-center shadow-[0_4px_0_0_#CCFBF1]"
-            >
-              <p className="text-lg [@media(max-height:700px)]:text-base font-bold leading-snug text-slate-700">
-                I love questions! Ask me anything about the world.
-              </p>
-              {/* Speech bubble tail, pointing down at ZuZu */}
-              <span aria-hidden="true" className="absolute left-1/2 -bottom-2 h-4 w-4 -translate-x-1/2 rotate-45 bg-white" />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {/* Welcome, at the start of every session. Nothing to tap or close, so it never gets in the way. */}
+        <motion.div
+          initial={{ opacity: 0, y: 8, scale: 0.9 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 300, damping: 22, delay: 0.4 }}
+          className="relative max-w-xs rounded-3xl bg-white px-5 py-3 [@media(max-height:700px)]:py-2 text-center shadow-[0_4px_0_0_#CCFBF1]"
+        >
+          <p className="text-lg [@media(max-height:700px)]:text-base font-bold leading-snug text-slate-700">
+            I love questions! Ask me anything about the world.
+          </p>
+          {/* Speech bubble tail, pointing down at ZuZu */}
+          <span aria-hidden="true" className="absolute left-1/2 -bottom-2 h-4 w-4 -translate-x-1/2 rotate-45 bg-white" />
+        </motion.div>
 
         <div className="animate-pop-in">
           <ZuZu expression={hello ? 'happy' : 'idle'} size="small" />
